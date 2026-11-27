@@ -5,7 +5,7 @@
 - `python3 -m pytest -q tests`: **12 test groups pass**, covering every API.
 - `node tests/smoke.js`: every page, every role and every dashboard tab in a real browser, with **no errors**.
 - A clean production install (runtime-only deps) boots and issues a real ZK certificate.
-- Premium "precision instrument" redesign across the app. [README](../README.md) has a judges' guide. [PITCH.md](PITCH.md) has the impact case and a 3-minute demo script.
+- Premium "precision instrument" redesign across the app. [README](../README.md) has a judges' guide. [PITCH.md](PITCH.md) has the impact case and a 3-minute demo script. **The submission deck** is `docs/Candor_BUILD2036.pptx` (PDF alongside); rebuild it with `docs/deck/build_deck.js`.
 
 **What only you can do (in this order):**
 1. **Live link.** Render can't see the repo because it's private. Either make the repo public (GitHub → Settings → Change visibility) or give Render's GitHub app access to `candor`. Then Render → New → Blueprint → this repo; `render.yaml` does the rest. Or ask Claude to deploy once the repo is reachable.
