@@ -133,3 +133,16 @@ canvas { width: 100%; display: block; }
 .fade { animation: fade .35s ease both; }
 @keyframes fade { from { opacity: 0; transform: translateY(3px); } to { opacity: 1; transform: none; } }
 .hidden { display: none !important; }
+
+/* ---- phone widths: one-line scrollable nav, no sideways page scroll */
+@media (max-width: 760px) {
+  .crumb { display: none; }
+  header.top .wrap { gap: 12px; padding: 0 16px; }
+  .wrap { padding: 0 16px; }
+  nav.links { flex-wrap: nowrap; overflow-x: auto; white-space: nowrap; min-width: 0; scrollbar-width: none; }
+  nav.links::-webkit-scrollbar { display: none; }
+  .head h1 { font-size: 22px; }
+  .readout .v, .stat .v { font-size: 24px; }
+  table { display: block; overflow-x: auto; }
+  .claim { grid-template-columns: 1fr; gap: 6px; }
+}

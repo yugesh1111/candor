@@ -10,7 +10,9 @@
 <script src="/static/js/qrcode.js"></script>
 <style>
   .layout { display: grid; grid-template-columns: 290px minmax(0, 1fr); gap: 28px; margin: 24px auto 80px; }
-  @media (max-width: 1000px) { .layout { grid-template-columns: 1fr; } }
+  @media (max-width: 1000px) { .layout { grid-template-columns: minmax(0, 1fr); } }
+  .layout > * { min-width: 0; }
+  .anchor .mono { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
   .rail { position: sticky; top: 78px; align-self: start; display: grid; gap: 20px; }
   @media (max-width: 1000px) { .rail { position: static; } }
   .mlist { border: 1px solid var(--line); border-radius: var(--r); background: var(--surface); overflow: hidden; }
