@@ -142,3 +142,32 @@ def test_new_factory_isolated_and_device_signing(c):
     s2 = Signer("dewas-02")
     assert c.post("/api/devices", json={"device_id": "dewas-02", "pubkey": s2.pubkey, "machine": "Press", "kind": "edge", "invite": inv}).status_code == 200
     assert c.post("/api/devices", json={"device_id": "dewas-03", "pubkey": s2.pubkey, "machine": "Press", "kind": "edge", "invite": "WRONG"}).status_code == 403
+
+
+def test_second_wave_features(c):
+    os.environ["CANDOR_OTS"] = "0"
+    login(c, "owner")
+    b = c.get("/api/devices/press-02/border").json()
+    assert b["default_inr"] > b["actual_inr"] and b["saving_inr_year"] > 0
+    pf = c.get("/api/devices/press-02/power").json()
+    assert pf["avg_pf"] < 0.9 and pf["penalty_pct"] > 0
+    assert "text" in c.get("/api/devices/cnc-07/counterfactual").json()
+    a = c.post("/api/devices/lathe-11/ask", json={"q": "why so much idling?"}).json()
+    assert "Idle" in a["answer"] and a["facts"][0]["cites"]
+    assert c.post("/api/devices/cnc-07/ask", json={"q": "कब रुकेगी?"}).json()["facts"][0]["fact"] == "ttf"
+    h = c.get("/api/devices/cnc-07/integrity").json()
+    assert h["altered"] == 0 and h["cells"]
+    c.post("/api/demo/tamper/cnc-07")
+    assert c.get("/api/devices/cnc-07/integrity").json()["altered"] == 1
+    c.post("/api/demo/restore/cnc-07")
+    d1 = c.post("/api/devices/cnc-07/approvals", json={"action": "Replace spindle bearing set"}).json()
+    d2 = c.post("/api/devices/cnc-07/approvals", json={"action": "Auto-shutdown", "decision": "rejected"}).json()
+    assert d2["prev"] == d1["hash"]
+    assert len(c.get("/api/devices/cnc-07/approvals").json()) >= 2
+    cap = c.post("/api/capsule").json()
+    assert len(cap["sha256"]) == 64 and cap["doc"]["machines"]
+    assert len(c.get("/api/tags").json()) == 5
+    assert c.get("/api/anchors").status_code == 200
+    login(c, "operator")
+    assert c.get("/api/devices/press-02/border").status_code == 403
+    assert c.post("/api/devices/cnc-07/approvals", json={"action": "x"}).status_code == 403

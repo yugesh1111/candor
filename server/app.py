@@ -18,7 +18,7 @@ from fastapi.responses import FileResponse, JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
-from . import agents, analytics, auth as authmod, zk
+from . import agents, analytics, auth as authmod, extras, zk
 from .ledger import Ledger, LedgerError
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -29,6 +29,7 @@ ANCHOR_EVERY_S = int(os.environ.get("CANDOR_ANCHOR_EVERY_S", "60"))
 
 ledger = Ledger(str(DATA / "candor.db"))
 auth = authmod.Auth(ledger, DATA)
+extras.init(ledger)
 DEMO_FACTORY = "pfw"
 _tamper_backup: dict[str, tuple[str, str]] = {}
 
@@ -51,7 +52,9 @@ async def _anchor_loop():
     while True:
         await asyncio.sleep(ANCHOR_EVERY_S)
         try:
-            ledger.anchor()
+            a = ledger.anchor()
+            if a and os.environ.get("CANDOR_OTS", "1") == "1":
+                await asyncio.to_thread(extras.ots_stamp, ledger, a)
         except Exception as e:  # never kill the loop
             print("anchor failed:", e)
 
@@ -102,7 +105,7 @@ def _access(request: Request, device_id: str, *roles: str) -> dict:
 
 
 # ---------------------------------------------------------------- pages
-PAGES = {"/": "index.html", "/sensor": "sensor.html", "/watch": "watch.html", "/login": "login.html", "/bank": "bank.html", "/settings": "settings.html"}
+PAGES = {"/": "index.html", "/sensor": "sensor.html", "/watch": "watch.html", "/login": "login.html", "/bank": "bank.html", "/settings": "settings.html", "/tags": "tags.html"}
 for route, page in PAGES.items():
     app.add_api_route(route, (lambda p=page: FileResponse(WEB / p)), methods=["GET"], include_in_schema=False)
 
@@ -223,12 +226,31 @@ def chain(device_id: str):
 # ---------------------------------------------------------------- anchoring & proofs
 @app.post("/api/anchor")
 def anchor_now():
-    return ledger.anchor() or {"note": "nothing new to anchor"}
+    a = ledger.anchor()
+    if not a:
+        return {"note": "nothing new to anchor"}
+    if os.environ.get("CANDOR_OTS", "1") == "1":
+        a["ots"] = extras.ots_stamp(ledger, a)
+    return a
 
 
 @app.get("/api/anchors")
 def anchors():
-    return ledger.anchors()
+    out = []
+    for a in ledger.anchors():
+        o = extras.ots_info(ledger, a["id"])
+        out.append({**a, "ots": o["status"] if o else None})
+    return out
+
+
+@app.get("/api/anchors/{aid}/ots")
+def anchor_ots(aid: int):
+    """Download the OpenTimestamps proof; verify with:  ots verify -d <root> candor-anchor-<id>.ots"""
+    o = extras.ots_info(ledger, aid)
+    if not o or not o["proof"]:
+        raise HTTPException(404, "no Bitcoin timestamp for this anchor yet")
+    return Response(extras.ots_file(o["root"], o["proof"]), media_type="application/octet-stream",
+                    headers={"Content-Disposition": f'attachment; filename="candor-anchor-{aid}.ots"'})
 
 
 @app.get("/api/proof/{h}")
@@ -386,6 +408,76 @@ def restore(device_id: str, request: Request):
         with ledger.lock, ledger.db:
             ledger.db.execute("UPDATE records SET body=? WHERE hash=?", (b[1], b[0]))
     return {"chain": ledger.verify_chain(device_id).__dict__}
+
+
+# ---------------------------------------------------------------- second-wave features
+@app.get("/api/devices/{device_id}/border")
+def border(device_id: str, request: Request):
+    _access(request, device_id, "owner")
+    return extras.border_bill(_summary(device_id), _dev(device_id)["meta"])
+
+
+@app.get("/api/devices/{device_id}/power")
+def power(device_id: str, request: Request):
+    _access(request, device_id, "owner", "operator")
+    return extras.power_factor(_dev(device_id), ledger.records(device_id, limit=2000)) or {"note": "no power-factor data (needs a CT-clamp meter)"}
+
+
+@app.get("/api/devices/{device_id}/counterfactual")
+def counterfactual(device_id: str, request: Request):
+    _access(request, device_id)
+    return extras.counterfactual(_summary(device_id)) or {"note": "no fault on record"}
+
+
+class Ask(BaseModel):
+    q: str
+
+
+@app.post("/api/devices/{device_id}/ask")
+def ask(device_id: str, body: Ask, request: Request):
+    _access(request, device_id)
+    return extras.ask(_summary(device_id), body.q)
+
+
+@app.get("/api/devices/{device_id}/integrity")
+def integrity(device_id: str, request: Request):
+    _access(request, device_id)
+    return extras.heatmap(ledger, device_id)
+
+
+class Decision(BaseModel):
+    action: str
+    detail: dict = {}
+    decision: str = "approved"
+
+
+@app.get("/api/devices/{device_id}/approvals")
+def approvals(device_id: str, request: Request):
+    _access(request, device_id)
+    return extras.approvals(ledger, device_id)
+
+
+@app.post("/api/devices/{device_id}/approvals")
+def approve(device_id: str, d: Decision, request: Request):
+    u = _access(request, device_id, "owner")
+    if d.decision not in ("approved", "rejected"):
+        raise HTTPException(400, "decision must be approved or rejected")
+    return extras.approve(ledger, device_id, d.action, d.detail, u["email"], d.decision)
+
+
+@app.post("/api/capsule")
+def capsule(request: Request):
+    u = auth.require(request, "owner")
+    ledger.anchor()
+    sums = [_summary(d["device_id"]) for d in ledger.devices() if d["meta"].get("factory") == u["factory_id"]]
+    return extras.seal_capsule(ledger, auth.factory(u["factory_id"]), sums,
+                               lambda dg: base64.b64encode(ISSUER.sign(dg)).decode())
+
+
+@app.get("/api/tags")
+def tags(request: Request):
+    u = auth.require(request, "owner", "operator")
+    return [{"device_id": d["device_id"], "machine": d["machine"]} for d in ledger.devices() if d["meta"].get("factory") == u["factory_id"]]
 
 
 # ---------------------------------------------------------------- accounts

@@ -44,6 +44,14 @@
       <div id="anchors" class="anchors small"></div>
       <button id="anchorNow" class="small" style="margin-top:10px">Seal now</button>
     </div>
+    <div class="card" id="c-capsule">
+      <h3>The 2036 capsule</h3>
+      <p class="small muted" style="margin-top:0">Seal today's signed state of your factory. In 2036, anyone can re-verify that nothing was rewritten.</p>
+      <button id="seal" class="small">Seal into the capsule</button>
+      <div id="capsule" class="small" style="margin-top:8px"></div>
+      <div class="hr"></div>
+      <a href="/tags" class="small">Print QR tags for every machine →</a>
+    </div>
   </div>
 
   <!-- right: one machine -->
@@ -69,8 +77,30 @@
     </div>
 
     <div class="grid g2">
+      <div class="card" id="c-border">
+        <h3>Your buyer's carbon bill at the EU border</h3>
+        <div id="border"></div>
+      </div>
+      <div class="card">
+        <h3>Ask this machine</h3>
+        <div class="row" style="flex-wrap:nowrap"><input id="q" placeholder="Why so much idling? · कब रुकेगी?"><button id="askb">Ask</button></div>
+        <div id="ans" class="small" style="margin-top:10px"></div>
+        <div class="hr"></div>
+        <div id="cf" class="small"></div>
+        <div id="pf" class="small" style="margin-top:8px"></div>
+      </div>
+    </div>
+
+    <div class="card" id="c-approve">
+      <div class="row between"><h3>Actions waiting for your sign-off</h3><span class="small muted">Agents propose · people decide · every decision is hash-chained</span></div>
+      <div id="actions"></div>
+      <div id="decisions" class="small muted" style="margin-top:8px"></div>
+    </div>
+
+    <div class="grid g2">
       <div class="card">
         <h3>Integrity</h3>
+        <div id="heat" style="display:flex;gap:2px;height:22px;margin-bottom:10px"></div>
         <div id="chain" class="banner ok">…</div>
         <p class="small muted">The skeptic auditor re-checks every agent claim against these signed records. Try editing the database the way a dishonest insider would:</p>
         <div class="row"><button id="tamper" class="danger">Tamper with one reading</button><button id="restore">Restore</button></div>
@@ -164,9 +194,42 @@ async function refresh(full = false) {
   $("bench").innerHTML = be.peers ? `<p class="small muted" style="margin-top:0">Compared with ${be.peers} anonymised peer machines. Higher means better than more of them.</p>` +
     [["Less idle time", be.idle_share_percentile], ["Lower CO₂ per part", be.co2_per_part_percentile], ["Healthier", be.health_percentile]]
       .map(([l, v]) => `<div class="small" style="margin-top:10px">${l} <span class="muted">beats ${v ?? "–"}%</span><div class="meter"><div style="width:${v ?? 0}%"></div></div></div>`).join("") : `<p class="muted small">No peers yet.</p>`;
-  $("anchors").innerHTML = an.slice(0, 6).map((a) => `<div><span class="mono">${a.root.slice(0, 20)}…</span> <span class="muted">· ${a.size} records · ${new Date(a.created * 1000).toLocaleTimeString()}</span></div>`).join("") || `<span class="muted">none yet</span>`;
+  $("anchors").innerHTML = an.slice(0, 6).map((a) => `<div><span class="mono">${a.root.slice(0, 20)}…</span> <span class="muted">· ${a.size} records · ${new Date(a.created * 1000).toLocaleTimeString()}</span>
+    ${a.ots === "pending-bitcoin" ? `<a class="pill acc" href="/api/anchors/${a.id}/ots" title="OpenTimestamps proof: committed into Bitcoin">₿ timestamp</a>` : ""}</div>`).join("") || `<span class="muted">none yet</span>`;
+  extra();
 }
 
+async function extra() {
+  const owner = ME.role === "owner";
+  const [cf, pf, it, ap] = await Promise.all([j(`/api/devices/${sel}/counterfactual`), j(`/api/devices/${sel}/power`), j(`/api/devices/${sel}/integrity`), j(`/api/devices/${sel}/approvals`)]);
+  $("cf").innerHTML = cf.text ? `<b>Hindsight:</b> ${cf.text}` : "";
+  $("pf").innerHTML = pf.avg_pf ? `<b>Power factor ${pf.avg_pf}</b> (DISCOM floor ${pf.threshold}) — ${pf.penalty_pct ? `about ${pf.penalty_pct}% surcharge on energy charges. ${pf.advice}.` : pf.advice}` : `<span class="muted">${pf.note}</span>`;
+  $("heat").innerHTML = it.cells.map((c) => `<div title="records ${c.from_seq}–${c.to_seq}${c.altered ? ": " + c.altered + " altered" : ""}" style="flex:1;border-radius:2px;background:${c.altered ? "var(--bad)" : "var(--ok-soft)"}"></div>`).join("");
+  $("decisions").innerHTML = ap.slice(0, 4).map((a) => `${a.decision === "approved" ? "✓" : "✕"} ${a.action} — ${a.approver}, ${new Date(a.ts * 1000).toLocaleString()} <span class="mono">${a.hash.slice(0, 10)}</span>`).join("<br>");
+  if (owner) {
+    const [bb, fx] = await Promise.all([j(`/api/devices/${sel}/border`), j(`/api/devices/${sel}/fixes`)]);
+    $("border").innerHTML = bb.mass_t ? `<div class="grid g2"><div class="stat"><div class="v">${inr(bb.actual_inr)}</div><div class="l">with Candor's verified data</div></div>
+      <div class="stat"><div class="v" style="color:var(--bad)">${inr(bb.default_inr)}</div><div class="l">using EU default values</div></div></div>
+      <p class="small">Verified data saves your buyer <b>${inr(bb.saving_inr_year)}</b> a year on this machine alone. That's your edge over suppliers who can't prove their numbers.</p>
+      <p class="small muted">Assumes €${bb.assumptions.eu_ets_eur_t}/t CO₂, ₹${bb.assumptions.eur_inr}/€, illustrative default ${bb.assumptions.cbam_default_indirect_t_per_t} t/t. ${bb.note}</p>` : `<span class="muted small">No production recorded yet.</span>`;
+    const done = new Set(ap.map((a) => a.action));
+    $("actions").innerHTML = fx.map((f) => `<div class="claim"><span class="pill ${done.has(f.fix) ? "ok" : "acc"}">${done.has(f.fix) ? "decided" : "proposed"}</span>
+      <div class="row between" style="flex-wrap:nowrap"><div>${f.fix}<div class="cite">net ${inr(f.net_inr)}${f.per ? "/year" : ""} · cost ${inr(f.cost_inr)}</div></div>
+      ${done.has(f.fix) ? "" : `<div class="row" style="flex-wrap:nowrap"><button class="small" data-ok="${encodeURIComponent(f.fix)}">Approve</button><button class="small danger" data-no="${encodeURIComponent(f.fix)}">Reject</button></div>`}</div></div>`).join("") || `<span class="muted small">Nothing to decide.</span>`;
+    const decide = async (fix, decision) => { await j(`/api/devices/${sel}/approvals`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ action: decodeURIComponent(fix), decision, detail: { machine: sel } }) }); extra(); };
+    document.querySelectorAll("[data-ok]").forEach((b) => (b.onclick = () => decide(b.dataset.ok, "approved")));
+    document.querySelectorAll("[data-no]").forEach((b) => (b.onclick = () => decide(b.dataset.no, "rejected")));
+  }
+}
+$("askb").onclick = async () => {
+  const r = await j(`/api/devices/${sel}/ask`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ q: $("q").value }) });
+  $("ans").innerHTML = `<div class="fade">${r.answer.split(" · ").map((x) => `<div>${x}</div>`).join("")}<div class="cite" style="margin-top:4px">cites ${r.facts.flatMap((f) => f.cites).slice(0, 4).map((h) => h.slice(0, 10)).join(" · ")}</div></div>`;
+};
+$("q").onkeydown = (e) => e.key === "Enter" && $("askb").click();
+$("seal").onclick = async () => {
+  const c = await j("/api/capsule", { method: "POST" });
+  $("capsule").innerHTML = `<span class="pill ok">Sealed</span> <span class="mono">${c.sha256.slice(0, 24)}…</span><div class="muted">signed by the Candor auditor key · anchor ${c.doc.latest_anchor?.root.slice(0, 12) || "–"}…</div>`;
+};
 $("anchorNow").onclick = async () => { await j("/api/anchor", { method: "POST" }); refresh(); };
 $("tamper").onclick = async () => { const r = await j(`/api/demo/tamper/${sel}`, { method: "POST" }); refresh(); if (r.tampered) $("cert").innerHTML = `<span class="pill bad">Insider halved the energy reading in record ${r.tampered.seq}</span>`; };
 $("restore").onclick = async () => { await j(`/api/demo/restore/${sel}`, { method: "POST" }); $("cert").innerHTML = ""; refresh(); };
@@ -193,6 +256,7 @@ $("fac").textContent = `${ME.factory?.name || ""} · ${ME.name || ME.email} (${M
 if (ME.role !== "owner") {   // operators run the floor; certificates, tampering demo and settings are owner-only
   for (const id of ["issue", "tamper", "restore"]) $(id).closest(".card").style.display = "none";
   $("a-cbam").closest(".card").style.display = "none";
+  for (const id of ["c-border", "c-approve", "c-capsule"]) $(id).style.display = "none";
 }
 $("out").onclick = async (e) => { e.preventDefault(); await fetch("/api/auth/logout", { method: "POST" }); location.href = "/login"; };
 refresh(true); setInterval(refresh, 6000); addEventListener("resize", () => refresh());
