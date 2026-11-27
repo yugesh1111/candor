@@ -1,0 +1,191 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Candor Floor</title>
+<link rel="stylesheet" href="/static/candor.css">
+<link rel="manifest" href="/static/manifest.json">
+<script src="/static/js/qrcode.js"></script>
+<style>
+  .layout { display: grid; grid-template-columns: 380px minmax(0, 1fr); gap: 16px; margin: 20px auto 60px; }
+  @media (max-width: 980px) { .layout { grid-template-columns: 1fr; } }
+  .hero { margin: 28px auto 4px; }
+  .hero h1 { font-size: 44px; line-height: 1.05; }
+  .hero p { max-width: 720px; }
+  #qr svg { width: 132px; height: 132px; display: block; background: #fff; padding: 6px; border-radius: 8px; }
+  .meter { height: 6px; background: var(--line); border-radius: 3px; overflow: hidden; }
+  .meter > div { height: 100%; background: var(--accent); }
+  .anchors div { padding: 6px 0; border-bottom: 1px solid var(--line); }
+</style>
+</head>
+<body>
+<header class="top"><div class="wrap">
+  <a href="/" class="brand">Candor<i>.</i></a>
+  <span class="muted small">Pithampur Forge Works · Indore</span>
+  <nav class="links"><a href="/" class="on">Floor</a><a href="/sensor">Phone sensor</a><a href="/watch">Watch</a><a id="navpass" href="#">Passport</a><a href="/docs">API</a></nav>
+</div></header>
+
+<div class="wrap hero">
+  <h1 class="display">Every machine, <i>on the record.</i></h1>
+  <p class="muted">Old machines in Indian factories, turned into trusted witnesses: an ordinary phone listens to each one, every reading is signed on the spot, and agents turn those records into maintenance decisions and carbon certificates that EU buyers can check for themselves.</p>
+</div>
+
+<div class="wrap layout">
+  <!-- left: the floor -->
+  <div class="grid" style="align-content:start">
+    <div class="card">
+      <h3>The floor</h3>
+      <table><thead><tr><th>Machine</th><th>Health</th><th>Status</th></tr></thead><tbody id="floor"></tbody></table>
+    </div>
+    <div class="card">
+      <h3>Public anchor log</h3>
+      <p class="small muted" style="margin-top:0">Every minute, all new records are sealed into one Merkle root. Anyone can prove a record is inside it.</p>
+      <div id="anchors" class="anchors small"></div>
+      <button id="anchorNow" class="small" style="margin-top:10px">Seal now</button>
+    </div>
+  </div>
+
+  <!-- right: one machine -->
+  <div class="grid" style="align-content:start">
+    <div class="card">
+      <div class="row between">
+        <div><h2 id="mname" class="display" style="font-size:34px">–</h2><div id="mmeta" class="small muted"></div></div>
+        <div class="row"><button id="speak">हिंदी ब्रीफ़िंग</button><a id="passlink" class="btn" href="#">Machine passport</a></div>
+      </div>
+      <div class="grid g4" style="margin-top:16px">
+        <div class="stat"><div id="s-health" class="v">–</div><div class="l">health / 100</div></div>
+        <div class="stat"><div id="s-ttf" class="v">–</div><div class="l">to alarm line</div></div>
+        <div class="stat"><div id="s-idle" class="v">–</div><div class="l">idle burn / year</div></div>
+        <div class="stat"><div id="s-co2" class="v">–</div><div class="l">kg CO₂e per part</div></div>
+      </div>
+      <canvas id="chart" height="150" style="margin-top:16px"></canvas>
+      <div class="row small muted" style="gap:16px;margin-top:6px"><span><span class="dot" style="color:var(--accent)"></span> health</span><span><span class="dot" style="color:var(--warn)"></span> idle</span><span><span class="dot" style="color:var(--bad)"></span> fault</span><span>— alarm line</span></div>
+    </div>
+
+    <div class="grid g2">
+      <div class="card"><div class="row between"><h3>Maintenance agent</h3><span id="w-m" class="pill"></span></div><div id="a-maint"></div></div>
+      <div class="card"><div class="row between"><h3>CBAM agent</h3><span id="w-c" class="pill"></span></div><div id="a-cbam"></div></div>
+    </div>
+
+    <div class="grid g2">
+      <div class="card">
+        <h3>Integrity</h3>
+        <div id="chain" class="banner ok">…</div>
+        <p class="small muted">The skeptic auditor re-checks every agent claim against these signed records. Try editing the database the way a dishonest insider would:</p>
+        <div class="row"><button id="tamper" class="danger">Tamper with one reading</button><button id="restore">Restore</button></div>
+      </div>
+      <div class="card">
+        <h3>Carbon certificate for a buyer</h3>
+        <div class="row" style="align-items:end">
+          <div style="flex:1"><label>Claim: at most … kg CO₂e per part</label><input id="thr" type="number" step="0.05" value="0.5"></div>
+          <button id="issue" class="primary">Issue</button>
+        </div>
+        <div id="cert" class="small" style="margin-top:12px"></div>
+      </div>
+    </div>
+
+    <div class="grid g2">
+      <div class="card"><h3>Green-loan readiness</h3><div id="green"></div></div>
+      <div class="card"><h3>Pithampur cluster benchmark</h3><div id="bench"></div></div>
+    </div>
+  </div>
+</div>
+
+<script type="module">
+const $ = (id) => document.getElementById(id);
+const j = (u, o) => fetch(u, o).then(async (r) => { const d = await r.json(); if (!r.ok) throw new Error(d.detail || d.error || r.status); return d; });
+const inr = (x) => "₹" + Math.round(x).toLocaleString("en-IN");
+const FAULT = { bearing: "Bearing wear", imbalance: "Imbalance", looseness: "Looseness" };
+const STATE = { run: "Running", idle: "Idling", off: "Off" };
+let sel = location.hash.slice(1) || null, devs = [];
+
+function pillFor(d) {
+  const f = Object.keys(d.faults || {});
+  if (d.health !== null && d.health < 40) return `<span class="pill bad"><span class="dot"></span>Stop soon</span>`;
+  if (f.length) return `<span class="pill warn"><span class="dot"></span>${FAULT[f[0]] || f[0]}</span>`;
+  return `<span class="pill ok"><span class="dot"></span>${STATE[d.state] || "–"}</span>`;
+}
+
+async function floor() {
+  devs = await j("/api/devices");
+  if (!sel || !devs.find((d) => d.device_id === sel)) sel = devs[0]?.device_id;
+  $("floor").innerHTML = devs.map((d) => `<tr class="click ${d.device_id === sel ? "sel" : ""}" data-id="${d.device_id}">
+    <td><b>${d.machine}</b><div class="small muted">${d.kind === "edge" ? "Linux edge · metered" : "phone sensor"} · ${d.records} records</div></td>
+    <td class="display" style="font-size:24px">${d.health === null ? "–" : Math.round(d.health)}</td><td>${pillFor(d)}</td></tr>`).join("");
+  document.querySelectorAll("#floor tr").forEach((tr) => (tr.onclick = () => { sel = tr.dataset.id; location.hash = sel; refresh(true); }));
+}
+
+function chart(series, alarm) {
+  const c = $("chart"), dpr = devicePixelRatio || 1, W = c.clientWidth, H = 150;
+  c.width = W * dpr; c.height = H * dpr; const g = c.getContext("2d"); g.scale(dpr, dpr);
+  const css = getComputedStyle(document.documentElement), col = (v) => css.getPropertyValue(v).trim();
+  g.clearRect(0, 0, W, H);
+  if (!series.length) return;
+  const x = (i) => (i / (series.length - 1 || 1)) * W, y = (h) => H - 6 - (h / 100) * (H - 12);
+  series.forEach((p, i) => { if (p.state === "idle") { g.fillStyle = col("--warn-soft"); g.fillRect(x(i), 0, W / series.length + 1, H); } });
+  series.forEach((p, i) => { if (p.fault && p.fault !== "none") { g.fillStyle = col("--bad"); g.fillRect(x(i), H - 4, W / series.length + 1, 4); } });
+  g.strokeStyle = col("--muted"); g.setLineDash([4, 4]); g.beginPath(); g.moveTo(0, y(alarm)); g.lineTo(W, y(alarm)); g.stroke(); g.setLineDash([]);
+  g.strokeStyle = col("--accent"); g.lineWidth = 2; g.beginPath();
+  series.forEach((p, i) => (i ? g.lineTo(x(i), y(p.health)) : g.moveTo(x(i), y(p.health)))); g.stroke();
+}
+
+function claims(el, wEl, a) {
+  wEl.textContent = a.writer === "deterministic" ? "rule engine" : a.writer;
+  el.innerHTML = a.claims.map((c) => `<div class="claim fade">
+    <span class="pill ${c.verdict === "verified" ? "ok" : "bad"}" title="${c.why}">${c.verdict === "verified" ? "✓ verified" : "✕ " + c.verdict}</span>
+    <div>${c.text}<div class="cite">cites ${c.cites.slice(0, 3).map((h) => h.slice(0, 10)).join(" · ")}${c.verdict !== "verified" ? " — " + c.why : ""}</div></div></div>`).join("") || `<p class="muted small">No data yet.</p>`;
+}
+
+async function refresh(full = false) {
+  await floor();
+  if (!sel) return;
+  const d = devs.find((x) => x.device_id === sel);
+  $("passlink").href = $("navpass").href = "/passport/" + sel;
+  const [s, m, cb, ch, gr, be, an] = await Promise.all([
+    j(`/api/devices/${sel}/summary`), j(`/api/devices/${sel}/agents/maintenance`), j(`/api/devices/${sel}/agents/cbam`),
+    j(`/api/devices/${sel}/chain`), j(`/api/devices/${sel}/green`), j(`/api/devices/${sel}/benchmark`), j("/api/anchors")]);
+  $("mname").textContent = d.machine;
+  $("mmeta").textContent = `${d.kind === "edge" ? "Linux edge box, CT-clamp metered" : "Phone sensor, energy estimated from state"} · ${s.config.rated_kw} kW rated · device ${sel}`;
+  if (!s.empty) {
+    const f = s.facts;
+    $("s-health").textContent = Math.round(f.health_now.value);
+    const t = f.ttf.value;
+    $("s-ttf").textContent = t && t.minutes === 0 ? "now" : t && t.minutes ? `${Math.round(t.minutes)} min` : "stable";
+    $("s-idle").textContent = inr(f.idle_inr_year.value);
+    $("s-co2").textContent = f.co2_per_part_kg.value ?? "–";
+    chart(s.series, s.config.health_alarm);
+  }
+  claims($("a-maint"), $("w-m"), m); claims($("a-cbam"), $("w-c"), cb);
+  $("chain").className = "banner " + (ch.ok ? "ok" : "bad");
+  $("chain").innerHTML = ch.ok ? `<b>✓ ${ch.count} records</b>&nbsp;signed and chained, nothing altered.` : `<b>✕ Broken at record ${ch.first_bad_seq}</b>&nbsp;— ${ch.reason}.`;
+  $("green").innerHTML = `<div class="display" style="font-size:44px">${gr.score}<span class="muted" style="font-size:20px"> / 100</span></div>` +
+    gr.parts.map((p) => `<div class="small" style="margin-top:8px">${p.item} <span class="muted">${p.points}/${p.max}</span><div class="meter"><div style="width:${100 * p.points / p.max}%"></div></div></div>`).join("");
+  $("bench").innerHTML = be.peers ? `<p class="small muted" style="margin-top:0">Compared with ${be.peers} anonymised peer machines. Higher means better than more of them.</p>` +
+    [["Less idle time", be.idle_share_percentile], ["Lower CO₂ per part", be.co2_per_part_percentile], ["Healthier", be.health_percentile]]
+      .map(([l, v]) => `<div class="small" style="margin-top:10px">${l} <span class="muted">beats ${v ?? "–"}%</span><div class="meter"><div style="width:${v ?? 0}%"></div></div></div>`).join("") : `<p class="muted small">No peers yet.</p>`;
+  $("anchors").innerHTML = an.slice(0, 6).map((a) => `<div><span class="mono">${a.root.slice(0, 20)}…</span> <span class="muted">· ${a.size} records · ${new Date(a.created * 1000).toLocaleTimeString()}</span></div>`).join("") || `<span class="muted">none yet</span>`;
+}
+
+$("anchorNow").onclick = async () => { await j("/api/anchor", { method: "POST" }); refresh(); };
+$("tamper").onclick = async () => { const r = await j(`/api/demo/tamper/${sel}`, { method: "POST" }); refresh(); if (r.tampered) $("cert").innerHTML = `<span class="pill bad">Insider halved the energy reading in record ${r.tampered.seq}</span>`; };
+$("restore").onclick = async () => { await j(`/api/demo/restore/${sel}`, { method: "POST" }); $("cert").innerHTML = ""; refresh(); };
+$("issue").onclick = async () => {
+  $("cert").innerHTML = `<span class="muted">Generating zero-knowledge proof…</span>`;
+  try {
+    const c = await j(`/api/devices/${sel}/certificate`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ threshold_kg_per_part: +$("thr").value }) });
+    const url = `${location.origin}/verify/${c.id}`;
+    $("cert").innerHTML = `<div class="row" style="align-items:start"><div id="qr"></div><div style="flex:1"><span class="pill ok">ZK proof: ${c.zk.status}</span><p style="margin:8px 0">${c.claim}. Energy use and volumes stay private.</p><a href="${url}" target="_blank">${url}</a></div></div>`;
+    try { const q = qrcode(0, "M"); q.addData(url); q.make(); $("qr").innerHTML = q.createSvgTag({ cellSize: 4, margin: 2, scalable: true }); } catch (e) { console.warn("qr", e); }
+  } catch (e) { $("cert").innerHTML = `<span class="pill bad">Refused</span> <span class="small">${e.message}</span>`; }
+};
+$("speak").onclick = async () => {
+  const b = await j(`/api/devices/${sel}/briefing`);
+  const u = new SpeechSynthesisUtterance(b.text); u.lang = "hi-IN";
+  const v = speechSynthesis.getVoices().find((v) => v.lang.startsWith("hi")); if (v) u.voice = v;
+  speechSynthesis.cancel(); speechSynthesis.speak(u);
+};
+refresh(true); setInterval(refresh, 6000); addEventListener("resize", () => refresh());
+</script>
+</body>
+</html>

@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Candor Verify</title>
+<link rel="stylesheet" href="/static/candor.css">
+<script src="/static/snarkjs.min.js"></script>
+<style>
+  .app { max-width: 760px; margin: 0 auto; padding: 24px 16px 60px; }
+  .claimbox { font-family: "Instrument Serif", serif; font-size: 32px; line-height: 1.15; margin: 8px 0 4px; }
+  .seal { width: 64px; height: 64px; border-radius: 50%; display: grid; place-items: center; font-size: 30px; background: var(--line); color: var(--muted); flex: none; }
+  .seal.ok { background: var(--ok-soft); color: var(--ok); }
+  .seal.bad { background: var(--bad-soft); color: var(--bad); }
+  details { margin-top: 6px; } summary { cursor: pointer; color: var(--muted); font-size: 13px; }
+  pre { white-space: pre-wrap; word-break: break-all; font-size: 11px; background: var(--bg); padding: 10px; border-radius: 8px; max-height: 220px; overflow: auto; }
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="row between"><a href="/" class="brand">Candor<i>.</i></a><span class="pill acc">Buyer verification</span></div>
+
+  <div class="card" style="margin-top:16px">
+    <div class="row" style="align-items:start;gap:18px;flex-wrap:nowrap">
+      <div id="seal" class="seal">…</div>
+      <div>
+        <div class="small muted" id="who">Loading certificate…</div>
+        <div class="claimbox" id="claim"></div>
+        <div class="small muted" id="sub"></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="card" style="margin-top:16px">
+    <h3>Checked in your browser, not on our server</h3>
+    <p class="small muted" style="margin-top:0">This page doesn't ask you to trust Candor or the factory. It runs the maths itself, using public keys and the public anchor log.</p>
+    <div id="checks"></div>
+  </div>
+
+  <div class="card" style="margin-top:16px">
+    <h3>What stays private</h3>
+    <p class="small" style="margin:0">The factory's energy bill and production volume are <b>not</b> revealed to you. The zero-knowledge proof only shows that they satisfy the claim. An accredited CBAM verifier can, with the factory's consent, run the full audit below.</p>
+    <button id="full" style="margin-top:12px">Run full audit (accredited verifier)</button>
+    <div id="fullout" class="small" style="margin-top:10px"></div>
+  </div>
+</div>
+
+<script type="module">
+import { sha256hex, verifySig, verifyMerkle, verifyChain } from "/static/js/crypto.js";
+const $ = (id) => document.getElementById(id);
+const id = location.pathname.split("/").pop();
+const j = (u) => fetch(u).then((r) => (r.ok ? r.json() : Promise.reject(new Error(r.status))));
+const checks = [];
+function step(title) {
+  const el = document.createElement("div"); el.className = "check run fade";
+  el.innerHTML = `<div class="i">…</div><div><b>${title}</b><div class="small muted d"></div></div>`;
+  $("checks").appendChild(el);
+  return (ok, detail, raw) => {
+    el.className = "check " + (ok ? "ok" : "bad"); el.querySelector(".i").textContent = ok ? "✓" : "✕";
+    el.querySelector(".d").innerHTML = detail + (raw ? `<details><summary>show data</summary><pre>${raw}</pre></details>` : "");
+    checks.push(ok); return ok;
+  };
+}
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+async function run() {
+  const c = await j(`/api/certificates/${id}`);
+  // 1. issuer signature over the exact payload; from here on we only trust the payload
+  let s = step("Certificate signed by the Candor auditor key");
+  const ph = await sha256hex(c.payload);
+  const okSig = ph === c.payload_sha256 && (await verifySig(c.issuer_pubkey, ph, c.issuer_sig));
+  const P = JSON.parse(c.payload);
+  s(okSig, `Ed25519 signature over sha256 ${ph.slice(0, 16)}… · issuer key ${c.issuer_pubkey.slice(0, 14)}…`, c.payload);
+  $("who").textContent = `${P.machine} · ${P.product} (CN ${P.cn_code}) · issued ${new Date(P.issued * 1000).toLocaleString()}`;
+  $("claim").textContent = P.claim + ".";
+  $("sub").textContent = `Period ${new Date(P.period[0] * 1000).toLocaleString()} – ${new Date(P.period[1] * 1000).toLocaleString()} · records ${P.records.from_seq}–${P.records.to_seq}`;
+  await sleep(250);
+
+  // 2. the head record is sealed in the public anchor log
+  s = step("The machine's records are sealed in the public anchor log");
+  try {
+    const p = await j(`/api/proof/${P.records.head}`);
+    const ok = await verifyMerkle(P.records.head, p.path, p.anchor.root);
+    s(ok, `Merkle path of ${p.path.length} steps from record ${P.records.head.slice(0, 12)}… to root ${p.anchor.root.slice(0, 16)}… (sealed ${new Date(p.anchor.created * 1000).toLocaleString()}, ${p.anchor.size} records)`, JSON.stringify(p, null, 1));
+  } catch (e) { s(false, "Head record not found in any anchor: " + e.message); }
+  await sleep(250);
+
+  // 3. the head record is signed by this machine's own key
+  s = step("The latest record was signed by the machine itself");
+  try {
+    const recs = await j(`/api/devices/${P.device}/records?since=${P.records.to_seq - 1}&limit=1`);
+    const r = recs[0];
+    const h = await sha256hex(r.body);
+    s(h === P.records.head && (await verifySig(P.device_pubkey, h, r.sig)), `Ed25519 key of device <span class="mono">${P.device}</span>: ${P.device_pubkey.slice(0, 16)}…`);
+  } catch (e) { s(false, e.message); }
+  await sleep(250);
+
+  // 4. zero-knowledge proof
+  s = step("Zero-knowledge proof: emissions per part are under the limit");
+  const z = P.zk;
+  if (z.status !== "proved") { s(false, `No proof attached (${z.status}).`); }
+  else {
+    const vk = await j(z.verification_key);
+    const ok = await snarkjs.groth16.verify(vk, z.publicSignals, z.proof);
+    const pubOk = +z.publicSignals[1] === z.public.ef_mg_per_wh && +z.publicSignals[2] === z.public.threshold_mg_per_part &&
+      Math.abs(z.public.threshold_mg_per_part - P.threshold_kg_per_part * 1e6) < 1 && Math.abs(z.public.ef_mg_per_wh - P.grid_ef_kg_kwh * 1000) < 1;
+    s(ok && pubOk, `Groth16 on BN254 · public inputs: grid factor ${z.public.ef_mg_per_wh} mg/Wh, limit ${z.public.threshold_mg_per_part.toLocaleString()} mg/part · commitment ${z.commitment.slice(0, 18)}…`, JSON.stringify(z.proof, null, 1));
+  }
+  const all = checks.every(Boolean);
+  $("seal").className = "seal " + (all ? "ok" : "bad"); $("seal").textContent = all ? "✓" : "✕";
+}
+
+$("full").onclick = async () => {
+  $("full").disabled = true; $("fullout").textContent = "Downloading and re-verifying every record…";
+  const P = JSON.parse((await j(`/api/certificates/${id}`)).payload);
+  const recs = await j(`/api/devices/${P.device}/records?since=${P.records.from_seq - 1}&limit=5000`);
+  const inRange = recs.filter((r) => r.seq <= P.records.to_seq);
+  const r = await verifyChain(P.device_pubkey, inRange);
+  let kwh = 0, parts = 0;
+  inRange.forEach((x) => { const m = JSON.parse(x.body).m; kwh += m.kwh || 0; parts += m.parts || 0; });
+  const per = parts ? (kwh * P.grid_ef_kg_kwh) / parts : null;
+  $("fullout").innerHTML = r.ok
+    ? `<span class="pill ok">✓ ${r.count} records re-hashed and signature-checked</span><p>Recomputed: ${kwh.toFixed(3)} kWh, ${parts} parts → <b>${per?.toFixed(4)} kg CO₂e per part</b>, ${per <= P.threshold_kg_per_part ? "within" : "ABOVE"} the ${P.threshold_kg_per_part} kg claim.</p>`
+    : `<span class="pill bad">✕ Failed at record ${r.badSeq}: ${r.reason}</span>`;
+  $("full").disabled = false;
+};
+run().catch((e) => { $("who").textContent = "Could not load certificate: " + e.message; $("seal").className = "seal bad"; $("seal").textContent = "✕"; });
+</script>
+</body>
+</html>

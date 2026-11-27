@@ -1,0 +1,9 @@
+{
+  "name": "Candor",
+  "short_name": "Candor",
+  "start_url": "/sensor",
+  "display": "standalone",
+  "background_color": "#16181b",
+  "theme_color": "#16181b",
+  "icons": [{ "src": "/static/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }]
+}

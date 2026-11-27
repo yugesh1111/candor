@@ -284,11 +284,13 @@ def certificate(device_id: str, req: CertReq):
         "threshold_kg_per_part": req.threshold_kg_per_part, "grid_ef_kg_kwh": s["config"]["grid_ef_kg_kwh"],
         "zk": proof, "issuer_pubkey": ISSUER_PUB,
     }
-    payload = json.dumps(doc, sort_keys=True, separators=(",", ":")).encode()
-    doc["issuer_sig"] = base64.b64encode(ISSUER.sign(hashlib.sha256(payload).digest())).decode()
-    doc["signed_payload_sha256"] = hashlib.sha256(payload).hexdigest()
-    ledger.save_certificate(cert_id, doc)
-    return doc
+    payload = json.dumps(doc, sort_keys=True, separators=(",", ":"))
+    digest = hashlib.sha256(payload.encode()).digest()
+    # The verifier checks the signature over these exact bytes, then trusts only what is inside them.
+    out = {**doc, "payload": payload, "payload_sha256": digest.hex(),
+           "issuer_sig": base64.b64encode(ISSUER.sign(digest)).decode()}
+    ledger.save_certificate(cert_id, out)
+    return out
 
 
 @app.get("/api/certificates/{cert_id}")

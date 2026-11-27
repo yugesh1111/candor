@@ -139,10 +139,22 @@ class ChainReport:
 
 class Ledger:
     def __init__(self, path: str = "candor.db"):
-        self.db = sqlite3.connect(path, check_same_thread=False)
-        self.db.row_factory = sqlite3.Row
+        self.path = path
+        self._local = threading.local()
+        self.lock = threading.RLock()
         self.db.executescript(SCHEMA)
-        self.lock = threading.Lock()
+
+    @property
+    def db(self) -> sqlite3.Connection:
+        """One SQLite connection per thread (FastAPI serves sync endpoints from a thread pool)."""
+        c = getattr(self._local, "conn", None)
+        if c is None:
+            c = sqlite3.connect(self.path, timeout=30, check_same_thread=False)
+            c.row_factory = sqlite3.Row
+            c.execute("PRAGMA journal_mode=WAL")
+            c.execute("PRAGMA synchronous=NORMAL")
+            self._local.conn = c
+        return c
 
     # -- devices
     def register(self, device_id: str, pubkey: str, machine: str, kind: str = "phone", meta: dict | None = None):

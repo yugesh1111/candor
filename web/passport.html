@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Machine Passport</title>
+<link rel="stylesheet" href="/static/candor.css">
+<style>
+  .app { max-width: 760px; margin: 0 auto; padding: 24px 16px 60px; }
+  .doc { border: 1px solid var(--line); border-radius: 16px; background: var(--panel); padding: 28px; position: relative; overflow: hidden; }
+  .doc::before { content: ""; position: absolute; inset: 0; border: 6px double var(--accent-soft); border-radius: 16px; pointer-events: none; }
+  .kv { display: grid; grid-template-columns: 180px 1fr; gap: 10px 16px; font-size: 14px; }
+  @media (max-width: 560px) { .kv { grid-template-columns: 1fr; gap: 2px; } .kv > span:nth-child(odd) { margin-top: 10px; } }
+  .kv > span:nth-child(odd) { color: var(--muted); }
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="row between"><a href="/" class="brand">Candor<i>.</i></a><span class="pill acc">Machine passport</span></div>
+  <div class="doc" style="margin-top:16px">
+    <div class="small muted" style="letter-spacing:.12em;text-transform:uppercase">Lifetime record · verifiable by any buyer</div>
+    <h1 id="name" class="display" style="font-size:44px;margin:6px 0 18px">–</h1>
+    <div class="kv" id="kv"></div>
+    <div class="hr"></div>
+    <div id="verdict" class="banner">Re-verifying the full history in your browser…</div>
+    <p id="stmt" class="small muted"></p>
+  </div>
+  <p class="small muted">Why it matters: India's used-machinery market runs on trust and guesswork. A passport turns a machine's maintenance history into a signed record its next owner can check, so a well-kept machine resells for more.</p>
+</div>
+<script type="module">
+import { verifyChain } from "/static/js/crypto.js";
+const $ = (id) => document.getElementById(id);
+const dev = location.pathname.split("/").pop();
+const j = (u) => fetch(u).then((r) => r.json());
+const p = await j(`/api/devices/${dev}/passport`);
+$("name").textContent = p.machine;
+const faults = Object.entries(p.fault_history || {}).map(([k, v]) => `${k} (${v} readings)`).join(", ") || "none recorded";
+$("kv").innerHTML = [
+  ["Device", `<span class="mono">${p.device}</span>`], ["Public key", `<span class="hash">${p.public_key}</span>`],
+  ["On record since", new Date(p.since * 1000).toLocaleString()], ["Signed records", p.records.toLocaleString()],
+  ["Public anchors", p.anchors], ["Health now", `${Math.round(p.health_now)} / 100`],
+  ["Fault history", faults], ["Energy on record", `${p.energy_kwh} kWh`],
+].map(([a, b]) => `<span>${a}</span><span>${b}</span>`).join("");
+$("stmt").textContent = p.statement;
+const recs = await j(`/api/devices/${dev}/records?limit=5000`);
+const r = await verifyChain(p.public_key, recs);
+$("verdict").className = "banner " + (r.ok ? "ok" : "bad");
+$("verdict").innerHTML = r.ok ? `<b>✓ ${r.count} records verified</b>&nbsp;— every signature and chain link checks out.` : `<b>✕ History altered at record ${r.badSeq}</b>&nbsp;— ${r.reason}.`;
+</script>
+</body>
+</html>
