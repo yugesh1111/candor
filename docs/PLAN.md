@@ -1,3 +1,23 @@
+# ☀️ MORNING SUMMARY (Sat 28 Nov, ~05:05 IST)
+
+**Everything is built, tested and pushed** to `yugesh1111/candor` (all commits by Amritha S).
+- **21/21 core features** ([FEATURES.md](FEATURES.md)) and **52/52 extended ideas** ([IDEAS.md](IDEAS.md)) work end to end.
+- `python3 -m pytest -q tests`: **12 test groups pass**, covering every API.
+- `node tests/smoke.js`: every page, every role and every dashboard tab in a real browser, with **no errors**.
+- A clean production install (runtime-only deps) boots and issues a real ZK certificate.
+- Premium "precision instrument" redesign across the app. [README](../README.md) has a judges' guide. [PITCH.md](PITCH.md) has the impact case and a 3-minute demo script.
+
+**What only you can do (in this order):**
+1. **Live link.** Render can't see the repo because it's private. Either make the repo public (GitHub → Settings → Change visibility) or give Render's GitHub app access to `candor`. Then Render → New → Blueprint → this repo; `render.yaml` does the rest. Or ask Claude to deploy once the repo is reachable.
+2. **Google sign-in.** Create an OAuth Web Client ID (console.cloud.google.com → Credentials). Add your live URL as an authorised JavaScript origin, then set `GOOGLE_CLIENT_ID` on Render. The demo logins work without it.
+3. **Optional:** `GEMINI_API_KEY` (agents write in plain language); `WHATSAPP_TOKEN` + `WHATSAPP_PHONE_ID` (real night alerts).
+4. **Record the demo video** using the script in PITCH.md. Use a real phone on a fan or motor for the sensor part.
+5. **On Hack2skill:** lock the problem statement under **Manufacturing Renaissance**, then submit the repo, live link, video and deck.
+
+**Simulated or illustrative (labelled in the UI):** supplier catalogue, tariffs, lender offers, insurance pricing, CBAM default value and EU carbon price; WhatsApp, the grid signal and SMS run on simulators until keys or feeds are set; demo machines are simulated, but every record is genuinely signed. Phone-only sensors (camera, magnetometer, WebAuthn) need a real phone; their server paths are tested.
+
+---
+
 # Candor — build plan (BUILD 2036, solo, closes Mon 30 Nov 2026)
 
 Track to lock: **Manufacturing Renaissance**.
