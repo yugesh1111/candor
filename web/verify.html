@@ -73,6 +73,7 @@ async function run() {
   s(okSig, `Ed25519 signature over sha256 ${ph.slice(0, 16)}… · issuer key ${c.issuer_pubkey.slice(0, 14)}…`, c.payload);
   $("who").textContent = `${P.machine} · ${P.product} (CN ${P.cn_code}) · issued ${new Date(P.issued * 1000).toLocaleString()}`;
   $("claim").textContent = P.claim + ".";
+  if (P.invoice) $("who").textContent += ` · invoice ${P.invoice.irn || ""}`;
   $("sub").textContent = `Period ${new Date(P.period[0] * 1000).toLocaleString()} – ${new Date(P.period[1] * 1000).toLocaleString()} · records ${P.records.from_seq}–${P.records.to_seq}`;
   await sleep(250);
 

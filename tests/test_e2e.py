@@ -1,4 +1,5 @@
 """End-to-end API tests: every feature path, through real HTTP, with real signatures."""
+import json
 import os
 import sys
 import tempfile
@@ -211,3 +212,26 @@ def test_wave3(c):
     assert len(c.get("/api/devices/rot-01/keys").json()) == 2
     c.post("/api/devices/rot-01/revoke")
     assert c.post("/api/records", json=s_new.sign({"health": 87})).status_code == 400
+
+
+def test_wave4_money(c):
+    login(c, "owner")
+    p = c.get("/api/devices/cnc-07/parts").json()
+    assert p["orders"] and p["orders"][0]["recommended"]["fault"] == "bearing"
+    sc = c.get("/api/devices/press-02/schedule").json()
+    assert sc["energy_cost_inr"] > 0 and sc["move_to"]
+    rc = c.get("/api/devices/press-02/rootcause").json()
+    assert rc["factors"]
+    w = c.get("/api/devices/cnc-07/warranty").json()
+    assert w["evidence"]["ledger_intact"] and w["fault_onset_record"]
+    assert c.get("/api/devices/cnc-07/insurance").json()["risk_score"] > 0
+    assert c.get("/api/devices/press-02/ccts").json()["indirect_intensity_t_per_t"] > 0
+    so = c.get("/api/devices/press-02/solar?kwp=10").json()
+    assert 0 <= so["solar_share"] <= 1 and so["co2_with_solar_kg"] <= so["co2_grid_only_kg"]
+    assert c.get("/api/devices/vmc-03/lease?rate=400").json()["verified_run_hours"] > 0
+    assert any(o["eligible"] for o in c.get("/api/devices/press-02/loans").json()["offers"])
+    a = c.post("/api/devices/press-02/certificate", json={"threshold_kg_per_part": 0.5, "invoice": {"irn": "IRN-TEST-1", "qty": 85}}).json()
+    assert json.loads(a["payload"])["invoice"]["irn"] == "IRN-TEST-1"
+    b = c.post("/api/devices/vmc-03/certificate", json={"threshold_kg_per_part": 0.4}).json()
+    r = c.post("/api/rollup", json={"own_certificate": a["id"], "upstream_certificates": [b["id"]]}).json()
+    assert r["total_kg_per_part"] == 0.9

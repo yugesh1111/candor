@@ -17,7 +17,7 @@ const OUT = process.argv[2] || null;
   await p.goto(B + "/login"); await p.click("[data-role=owner]"); await p.waitForURL(B + "/"); await p.waitForTimeout(3000);
   await p.fill("#q", "why so much idling?"); await p.click("#askb"); await p.waitForTimeout(600);
   await shot(p, "overview", false);
-  for (const t of ["agents", "carbon", "integrity", "decisions"]) { await p.click(`[data-t=${t}]`); await p.waitForTimeout(1200); await shot(p, "tab-" + t); }
+  for (const t of ["agents", "carbon", "money", "integrity", "decisions"]) { await p.click(`[data-t=${t}]`); await p.waitForTimeout(1200); await shot(p, "tab-" + t); }
   await p.click("[data-t=carbon]"); await p.click("#issue"); await p.waitForTimeout(2500);
   const certUrl = await p.locator("#cert a").first().getAttribute("href");
   await p.click("[data-t=decisions]"); await p.waitForTimeout(800);

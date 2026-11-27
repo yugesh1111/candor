@@ -33,12 +33,12 @@ Ideas tagged S are being folded into the prototype; the rest feed the pitch's "w
 ## C. Agents and decisions
 | # | Idea | Effort |
 |---|---|---|
-| 41 | **Spare-parts agent**: matches the predicted bearing to suppliers in Indore and Pithampur, with lead time | M |
-| 42 | **Shift scheduler agent**: moves energy-heavy jobs to off-peak MP tariff hours (time-of-day tariff savings) | M |
-| 43 | **Root-cause agent**: correlates faults with operator, shift, material batch and power-quality events | M |
+| 41 | **Spare-parts agent**: matches the predicted bearing to suppliers in Indore and Pithampur, with lead time | M ✅ |
+| 42 | **Shift scheduler agent**: moves energy-heavy jobs to off-peak MP tariff hours (time-of-day tariff savings) | M ✅ |
+| 43 | **Root-cause agent**: correlates faults with operator, shift, material batch and power-quality events | M ✅ |
 | 44 | **"Ask your machine" chat**: "Why were you idle on Tuesday?", answered only from signed records with citations | S ✅ |
-| 45 | **Warranty-claim agent**: drafts a claim to the OEM, attaching signed proof the machine was run within spec | M |
-| 46 | **Insurance agent**: verified maintenance means lower premiums, so it produces a breakdown-insurance dossier | L |
+| 45 | **Warranty-claim agent**: drafts a claim to the OEM, attaching signed proof the machine was run within spec | M ✅ |
+| 46 | **Insurance agent**: verified maintenance means lower premiums, so it produces a breakdown-insurance dossier | L ✅ |
 | 47 | **Counterfactual agent**: "if you had fixed this on Monday, you'd have saved ₹X", which builds trust in the system | S ✅ |
 | 48 | **Model-drift guard**: when the machine changes (new tooling), the agent asks to re-learn the baseline instead of raising false alarms | S ✅ |
 | 49 | **Agent disagreement log**: the maintenance agent wants to run, the CBAM agent wants to stop idling; the conflict is shown and the owner decides | S ✅ |
@@ -49,12 +49,12 @@ Ideas tagged S are being folded into the prototype; the rest feed the pitch's "w
 |---|---|---|
 | 51 | **Carbon price ticker**: the EU ETS price applied to this batch, "your carbon bill at the EU border is ₹X" | S ✅ |
 | 52 | **Default-value comparison**: what the exporter pays using CBAM default values vs Candor's verified actuals, the core sales pitch | S ✅ |
-| 53 | **India CCTS readiness**: also formats data for India's own Carbon Credit Trading Scheme | M |
-| 54 | **Rooftop-solar attribution**: hours powered by on-site solar get a lower emission factor, provably | M |
-| 55 | **Invoice-linked certificates**: each GST e-invoice carries a certificate QR | M |
-| 56 | **Supplier-chain roll-up**: a forging unit's certificate feeds into its customer's certificate (scope 3) | L |
-| 57 | **Pay-per-verified-hour leasing**: machine lenders bill on signed run-hours | L |
-| 58 | **Green-loan marketplace**: SIDBI or bank green-loan offers matched to the readiness score | L |
+| 53 | **India CCTS readiness**: also formats data for India's own Carbon Credit Trading Scheme | M ✅ |
+| 54 | **Rooftop-solar attribution**: hours powered by on-site solar get a lower emission factor, provably | M ✅ |
+| 55 | **Invoice-linked certificates**: each GST e-invoice carries a certificate QR | M ✅ |
+| 56 | **Supplier-chain roll-up**: a forging unit's certificate feeds into its customer's certificate (scope 3) | L ✅ |
+| 57 | **Pay-per-verified-hour leasing**: machine lenders bill on signed run-hours | L ✅ |
+| 58 | **Green-loan marketplace**: SIDBI or bank green-loan offers matched to the readiness score | L ✅ |
 | 59 | **Power-factor penalty finder**: MP DISCOMs penalise low power factor; Candor spots it from the CT data | S ✅ |
 
 ## E. People on the floor

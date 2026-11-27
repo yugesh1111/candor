@@ -18,7 +18,7 @@ from fastapi.responses import FileResponse, JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
-from . import agents, analytics, auth as authmod, extras, wave3, zk
+from . import agents, analytics, auth as authmod, extras, wave3, wave4, zk
 from .ledger import Ledger, LedgerError
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -340,6 +340,7 @@ def alerts(request: Request, since: float = 0):
 class CertReq(BaseModel):
     threshold_kg_per_part: float = 2.0
     buyer: str = "EU importer"
+    invoice: dict | None = None   # #55: e.g. {"irn": "...", "buyer_gstin_or_eori": "...", "qty": 85}
 
 
 @app.post("/api/devices/{device_id}/certificate")
@@ -369,6 +370,8 @@ def certificate(device_id: str, req: CertReq, request: Request):
         "threshold_kg_per_part": req.threshold_kg_per_part, "grid_ef_kg_kwh": s["config"]["grid_ef_kg_kwh"],
         "zk": proof, "issuer_pubkey": ISSUER_PUB,
     }
+    if req.invoice:
+        doc["invoice"] = {k: str(v)[:120] for k, v in req.invoice.items()}
     payload = json.dumps(doc, sort_keys=True, separators=(",", ":"))
     digest = hashlib.sha256(payload.encode()).digest()
     # The verifier checks the signature over these exact bytes, then trusts only what is inside them.
@@ -554,6 +557,81 @@ def thermal(device_id: str, request: Request):
 @app.get("/api/spec")
 def spec():
     return wave3.SPEC
+
+
+# ---------------------------------------------------------------- fourth wave: money & agents
+@app.get("/api/devices/{device_id}/parts")
+def parts(device_id: str, request: Request):
+    _access(request, device_id, "owner", "operator")
+    return wave4.spare_parts(_summary(device_id))
+
+
+@app.get("/api/devices/{device_id}/schedule")
+def schedule(device_id: str, request: Request):
+    _access(request, device_id, "owner")
+    return wave4.scheduler(ledger.records(device_id, limit=2000), _summary(device_id))
+
+
+@app.get("/api/devices/{device_id}/rootcause")
+def rootcause(device_id: str, request: Request):
+    _access(request, device_id)
+    return wave4.root_cause(ledger.records(device_id, limit=2000))
+
+
+@app.get("/api/devices/{device_id}/warranty")
+def warranty(device_id: str, request: Request):
+    _access(request, device_id, "owner")
+    return wave4.warranty_claim(_dev(device_id), _summary(device_id), ledger.verify_chain(device_id).ok, ledger.records(device_id, limit=5000))
+
+
+@app.get("/api/devices/{device_id}/insurance")
+def insurance(device_id: str, request: Request):
+    _access(request, device_id, "owner")
+    return wave4.insurance(_summary(device_id), ledger.verify_chain(device_id).ok, extras.approvals(ledger, device_id))
+
+
+@app.get("/api/devices/{device_id}/ccts")
+def ccts(device_id: str, request: Request):
+    _access(request, device_id, "owner")
+    return wave4.ccts(_summary(device_id))
+
+
+@app.get("/api/devices/{device_id}/solar")
+def solar(device_id: str, request: Request, kwp: float | None = None):
+    _access(request, device_id, "owner")
+    meta = {**_dev(device_id)["meta"], **({"solar_kw_peak": kwp} if kwp else {})}
+    return wave4.solar(ledger.records(device_id, limit=2000), _summary(device_id), meta)
+
+
+@app.get("/api/devices/{device_id}/lease")
+def lease(device_id: str, request: Request, rate: float = 350.0):
+    _access(request, device_id, "owner")
+    return wave4.lease_invoice(ledger.records(device_id, limit=5000), rate)
+
+
+@app.get("/api/devices/{device_id}/loans")
+def loans(device_id: str, request: Request):
+    _access(request, device_id)
+    s = _summary(device_id)
+    return wave4.loan_offers(analytics.green_loan_score(s, ledger.verify_chain(device_id).ok, _anchored_share(device_id))["score"])
+
+
+class Rollup(BaseModel):
+    own_certificate: str
+    upstream_certificates: list[str]
+
+
+@app.post("/api/rollup")
+def rollup(r: Rollup, request: Request):
+    """#56: combine a part's own certificate with its suppliers' certificates (upper bounds, all verifiable)."""
+    auth.require(request, "owner")
+    def bound(cid):
+        c = ledger.certificate(cid)
+        if not c:
+            raise HTTPException(404, f"certificate {cid} not found")
+        p = json.loads(c["payload"])
+        return {"certificate": cid, "machine": p["machine"], "kg_per_part": p["threshold_kg_per_part"], "verify": f"/verify/{cid}"}
+    return wave4.rollup(bound(r.own_certificate), [bound(x) for x in r.upstream_certificates])
 
 
 # ---------------------------------------------------------------- accounts

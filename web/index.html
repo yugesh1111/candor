@@ -92,6 +92,7 @@
       <button data-t="overview" class="on">Overview</button>
       <button data-t="agents">Agents</button>
       <button data-t="carbon" class="own">Carbon &amp; buyers</button>
+      <button data-t="money" class="own">Money</button>
       <button data-t="integrity">Integrity</button>
       <button data-t="decisions" class="own">Decisions <span id="dcount" class="count"></span></button>
     </div>
@@ -122,6 +123,8 @@
       <div class="grid g2">
         <div class="panel"><div class="row between"><h3 style="margin:0">Maintenance agent</h3><span id="w-m" class="pill"></span></div><div id="a-maint" style="margin-top:6px"></div></div>
         <div class="panel own"><div class="row between"><h3 style="margin:0">CBAM agent</h3><span id="w-c" class="pill"></span></div><div id="a-cbam" style="margin-top:6px"></div></div>
+        <div class="panel"><h3>Root-cause agent</h3><div id="rootc" class="small"></div></div>
+        <div class="panel"><h3>Spare-parts agent</h3><div id="sparts" class="small"></div></div>
       </div>
     </section>
 
@@ -136,10 +139,31 @@
           <p class="small muted">A zero-knowledge proof shows the claim holds without revealing your energy bill or volumes. A claim that isn't true is refused.</p>
           <div class="row" style="align-items:end;flex-wrap:nowrap">
             <div style="flex:1"><label>At most … kg CO₂e per part</label><input id="thr" type="number" step="0.05" value="0.5"></div>
+            <div style="flex:1"><label>GST e-invoice IRN (optional)</label><input id="irn" class="mono" placeholder="links the certificate to the invoice"></div>
             <button id="issue" class="primary">Issue</button>
           </div>
           <div id="cert" class="small" style="margin-top:14px"></div>
         </div>
+        <div class="panel"><h3>India Carbon Credit Trading Scheme</h3><div id="ccts" class="small"></div></div>
+        <div class="panel"><h3>Rooftop solar</h3>
+          <div class="row" style="flex-wrap:nowrap;align-items:end"><div style="flex:1"><label>Plant rooftop solar, kW peak</label><input id="kwp" type="number" value="25"></div><button id="sbtn">Attribute</button></div>
+          <div id="solar" class="small" style="margin-top:10px"></div></div>
+        <div class="panel" style="grid-column:1/-1"><h3>Supplier roll-up (scope 3)</h3>
+          <p class="small muted">Add your suppliers' Candor certificates to state the carbon of the whole part, upstream included.</p>
+          <div class="row" style="flex-wrap:nowrap;align-items:end"><div style="flex:2"><label>Supplier certificate IDs, comma-separated</label><input id="ups" class="mono" placeholder="e.g. from the casting supplier"></div><button id="rbtn">Roll up with my last certificate</button></div>
+          <div id="roll" class="small" style="margin-top:10px"></div></div>
+      </div>
+    </section>
+
+    <section class="pane hidden own" data-p="money">
+      <div class="grid g2">
+        <div class="panel"><h3>Tariff-aware scheduling</h3><div id="sched" class="small"></div></div>
+        <div class="panel"><h3>Green-loan offers</h3><div id="loans" class="small"></div></div>
+        <div class="panel"><h3>Warranty claim, ready to send</h3><div id="warr" class="small"></div></div>
+        <div class="panel"><h3>Breakdown-insurance dossier</h3><div id="insu" class="small"></div></div>
+        <div class="panel"><h3>Pay-per-verified-hour leasing</h3>
+          <div class="row" style="flex-wrap:nowrap;align-items:end"><div style="flex:1"><label>Rate, ₹ per running hour</label><input id="lrate" type="number" value="350"></div><button id="lbtn">Bill</button></div>
+          <div id="lease" class="small" style="margin-top:10px"></div></div>
       </div>
     </section>
 
@@ -293,6 +317,22 @@ async function loadTab(ch) {
       <p style="margin-top:14px">On this machine alone, verified data saves your buyer about <b>${inr(bb.saving_inr_year)}</b> a year. That's the reason they keep ordering from you.</p>
       <p class="small muted">€${bb.assumptions.eu_ets_eur_t}/t CO₂ · ₹${bb.assumptions.eur_inr}/€ · illustrative default ${bb.assumptions.cbam_default_indirect_t_per_t} t/t. ${bb.note}</p>` : `<div class="empty">No production recorded yet.</div>`;
   }
+  if (tab === "agents") {
+    const [rc, sp] = await Promise.all([j(`/api/devices/${sel}/rootcause`), j(`/api/devices/${sel}/parts`)]);
+    $("rootc").innerHTML = rc.factors.length ? `<p class="muted">Base fault rate ${(rc.base_fault_rate * 100).toFixed(1)}%. Conditions where faults cluster:</p>` + rc.factors.map((f) => `<div class="row between" style="padding:6px 0;border-bottom:1px solid var(--line-2)"><span>${f.factor}</span><span class="mono">${f.lift ?? "–"}× <span class="muted">(${f.n})</span></span></div>`).join("") + `<p class="muted" style="margin-top:8px">${rc.note}</p>` : `<div class="empty">${rc.note}</div>`;
+    $("sparts").innerHTML = sp.orders.length ? sp.orders.map((o) => `<div style="padding:8px 0;border-bottom:1px solid var(--line-2)"><b>${o.recommended.part}</b><div>${o.recommended.supplier} · ${inr(o.recommended.price_inr)} · ${o.recommended.lead_days ? o.recommended.lead_days + " day lead" : "same day"}</div><div class="cite">order ${o.order_by} · ${o.why}</div></div>`).join("") + `<p class="muted" style="margin-top:8px">Catalogue: ${sp.catalogue}</p>` : `<div class="empty">No parts needed.</div>`;
+  }
+  if (tab === "carbon" && OWNER) {
+    const cc = await j(`/api/devices/${sel}/ccts`);
+    $("ccts").innerHTML = cc.product ? `<div class="kv" style="display:grid;grid-template-columns:1fr auto;gap:6px 14px"><span class="muted">Indirect emissions</span><span class="mono">${cc.indirect_tco2e} tCO₂e</span><span class="muted">Production</span><span class="mono">${cc.production_t} t</span><span class="muted">Intensity</span><span class="mono">${cc.indirect_intensity_t_per_t} tCO₂e/t</span></div><p class="muted" style="margin-top:8px">${cc.evidence}</p>` : `<div class="empty">No production yet.</div>`;
+  }
+  if (tab === "money" && OWNER) {
+    const [sc, lo, wa, ins] = await Promise.all([j(`/api/devices/${sel}/schedule`), j(`/api/devices/${sel}/loans`), j(`/api/devices/${sel}/warranty`), j(`/api/devices/${sel}/insurance`)]);
+    $("sched").innerHTML = sc.energy_cost_inr ? `<div class="readout"><div class="v">${inr(sc.saving_inr_year)}<small>/yr</small></div><div class="l">by moving ${(sc.peak_share * 100).toFixed(0)}% of energy out of peak hours</div></div><p style="margin-top:10px">${sc.advice}</p><p class="muted">Tariff: ${sc.tariff}</p>` : "";
+    $("loans").innerHTML = `<p class="muted">Readiness score <span class="mono">${lo.score}</span>. Offers: ${lo.source}.</p>` + lo.offers.map((o) => `<div class="row between" style="padding:8px 0;border-bottom:1px solid var(--line-2);flex-wrap:nowrap"><div>${o.lender}<div class="cite">−${o.rate_cut_bps} bps · up to ${inr(o.max_inr)} · needs ${o.min_score}</div></div><span class="pill ${o.eligible ? "ok" : ""}">${o.eligible ? "eligible" : "not yet"}</span></div>`).join("");
+    $("warr").innerHTML = `<p><b>${wa.claim}</b></p><div class="cite">${wa.fault_onset ? "onset " + new Date(wa.fault_onset * 1000).toLocaleString() + " · record " + wa.fault_onset_record.slice(0, 12) : ""}</div><p style="margin-top:8px">${wa.evidence.records} signed records · ${wa.evidence.overload_records} overload readings · ledger ${wa.evidence.ledger_intact ? "intact" : "ALTERED"}</p><span class="pill ${wa.eligible ? "ok" : ""}">${wa.eligible ? "Claim supported by evidence" : "Not claimable"}</span><p class="muted" style="margin-top:8px">${wa.statement}</p>`;
+    $("insu").innerHTML = ins.risk_score !== undefined ? `<div class="readout"><div class="v">${ins.premium_discount_pct}<small>% off</small></div><div class="l">risk score ${ins.risk_score}/100</div></div><ul style="margin:10px 0 0;padding-left:18px">${ins.basis.map((b) => `<li>${b}</li>`).join("")}</ul><p class="muted">${ins.note}</p>` : "";
+  }
   if (tab === "integrity") {
     ch = ch || (await j(`/api/devices/${sel}/chain`));
     const it = await j(`/api/devices/${sel}/integrity`);
@@ -340,11 +380,21 @@ $("seal").onclick = async () => {
 };
 $("tamper").onclick = async () => { const r = await post(`/api/demo/tamper/${sel}`); $("tmsg").innerHTML = r.tampered ? `<span style="color:var(--bad)">Energy in record ${r.tampered.seq} halved (${r.tampered.old} → ${r.tampered.new} kWh).</span>` : ""; refresh(); };
 $("revoke").onclick = async () => { if (!confirm("Revoke this machine's signing key? It won't be able to record until a new phone is registered.")) return; await post(`/api/devices/${sel}/revoke`); loadTab(); };
+$("sbtn").onclick = async () => { const r = await j(`/api/devices/${sel}/solar?kwp=${+$("kwp").value}`);
+  $("solar").innerHTML = r.solar_kwh !== undefined ? `<span class="mono">${(r.solar_share * 100).toFixed(1)}%</span> of this machine's energy is covered by solar: <span class="mono">${r.co2_grid_only_kg}</span> → <span class="mono">${r.co2_with_solar_kg}</span> kg CO₂e.<div class="cite">${r.method}</div>` : r.note; };
+$("lbtn").onclick = async () => { const r = await j(`/api/devices/${sel}/lease?rate=${+$("lrate").value}`);
+  $("lease").innerHTML = `<span class="mono">${r.verified_run_hours} h</span> signed as running → <b>${inr(r.amount_inr)}</b><div class="cite">records ${r.from_record?.slice(0, 10)} … ${r.to_record?.slice(0, 10)}</div><p class="muted">${r.note}</p>`; };
+$("rbtn").onclick = async () => {
+  if (!window.lastCert) { $("roll").innerHTML = `<span class="muted">Issue a certificate above first.</span>`; return; }
+  try { const r = await post("/api/rollup", { own_certificate: window.lastCert, upstream_certificates: $("ups").value.split(",").map((x) => x.trim()).filter(Boolean) });
+    $("roll").innerHTML = `Whole part: at most <b class="mono">${r.total_kg_per_part}</b> kg CO₂e (own ${r.own_kg_per_part} + upstream ${r.upstream_kg_per_part}). ${r.upstream.map((u) => `<a href="${u.verify}" target="_blank">${u.machine}</a>`).join(" · ")}<div class="cite">${r.note}</div>`;
+  } catch (e) { $("roll").innerHTML = `<span style="color:var(--bad)">${e.message}</span>`; } };
 $("restore").onclick = async () => { await post(`/api/demo/restore/${sel}`); $("tmsg").innerHTML = ""; refresh(); };
 $("issue").onclick = async () => {
   $("cert").innerHTML = `<span class="muted">Generating the zero-knowledge proof…</span>`;
   try {
-    const c = await post(`/api/devices/${sel}/certificate`, { threshold_kg_per_part: +$("thr").value });
+    const c = await post(`/api/devices/${sel}/certificate`, { threshold_kg_per_part: +$("thr").value, invoice: $("irn").value.trim() ? { irn: $("irn").value.trim() } : null });
+    window.lastCert = c.id;
     const url = `${location.origin}/verify/${c.id}`;
     $("cert").innerHTML = `<div class="row" style="align-items:start;flex-wrap:nowrap;gap:16px"><div id="qr"></div><div><span class="pill ok"><span class="dot"></span>Proof generated</span>
       <p style="margin:8px 0">${c.claim}.</p><a href="${url}" target="_blank" class="mono small">${url.replace(/^https?:\/\//, "")}</a>
