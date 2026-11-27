@@ -42,6 +42,10 @@
         <div><label>Idle power (kW)</label><input id="idle" type="number" step="0.1" value="2.2"></div>
       </div>
       <div><label>Device ID</label><input id="devid" class="mono"></div>
+      <div class="grid g2" style="gap:12px">
+        <div><label>Room-noise reference phone (optional)</label><input id="refdev" class="mono" placeholder="device id"></div>
+        <div><label>&nbsp;</label><label class="row small" style="margin:8px 0 0;color:var(--ink)"><input id="isref" type="checkbox" style="width:auto"> This phone is the room reference</label></div>
+      </div>
       <button id="go" class="primary big">Create key &amp; start sensors</button>
       <p id="keyinfo" class="small muted" style="margin:0"></p>
     </div>
@@ -84,6 +88,16 @@
       <button id="insert" class="big">Insert changed</button>
     </div>
     <button id="vnote" class="big" style="width:100%;margin-top:12px">Speak a note (हिंदी)</button>
+    <div class="card" style="margin-top:12px">
+      <h3>Measure with the phone</h3>
+      <div class="grid g2" style="gap:8px">
+        <button id="rpm">Spindle RPM (camera)</button><button id="oil">Oil level (camera)</button>
+        <button id="mag">Motor field (magnetometer)</button><button id="bind">Bind key to secure hardware</button>
+      </div>
+      <video id="cam" playsinline muted style="display:none;width:100%;border-radius:8px;margin-top:10px"></video>
+      <p id="mout" class="small muted" style="margin:8px 0 0"></p>
+      <p id="wout" class="small muted" style="margin:4px 0 0"></p>
+    </div>
     <p id="vtext" class="small muted" style="margin:6px 0 0"></p>
 
     <div class="card" style="margin-top:12px">
@@ -120,7 +134,7 @@ let deviceId = localStorage.getItem("candor.device") || ("phone-" + Math.random(
 $("devid").value = deviceId;
 for (const k of ["machine", "rated", "idle"]) { const v = localStorage.getItem("candor." + k); if (v) $(k).value = v; }
 
-let pendingNote = null, OP = null;
+let pendingNote = null, OP = null, pendingSignals = {}, emits = 0;
 fetch("/api/me").then((r) => r.ok && r.json()).then((u) => { if (u) OP = u.email; });
 let key, seq = 0, prev = "0".repeat(64), forceOffline = false, cfg;
 
@@ -235,7 +249,12 @@ function startCalibration() {
 $("recal").onclick = () => { clearInterval(loop); startCalibration(); };
 
 // ---------------------------------------------------------------- scoring (features #3, #4, #5)
+let refBands = null;
 function score(f) {
+  if (refBands && f.bands.length === refBands.length) {   // #22 remove the room's noise (power-domain) before scoring
+    f.bands = f.bands.map((m, i) => 10 * Math.log10(Math.max(10 ** (m / 10) - 10 ** (refBands[i] / 10), 10 ** (m / 10) * 0.01)));
+    f.vec = [...f.vec.slice(0, 5), ...f.bands];
+  }
   const z = f.vec.map((x, i) => (x - baseline.mu[i]) / baseline.sd[i]);
   const s = Math.sqrt(z.reduce((a, b) => a + b * b, 0) / z.length);
   const health = 100 / (1 + (s / 4.5) ** 2);
@@ -304,6 +323,9 @@ async function emit() {
   const m = { health: +(w.reduce((a, x) => a + x.health, 0) / n).toFixed(1), score: +Math.max(...w.map((x) => x.s)).toFixed(2),
     state, fault: faults.length >= n / 2 ? mode(faults) : "none", rms: 0, kw, kwh: +kwh.toFixed(6), parts: partsN, src: "estimated" };
   if (OP) m.op = OP;
+  if (lastBands) m.bands = lastBands.map((x) => Math.round(x * 10) / 10);
+  if ($("isref").checked) m.ref = true;
+  Object.assign(m, pendingSignals); pendingSignals = {};
   if (pendingNote) { m.note = pendingNote; pendingNote = null; $("vtext").textContent = "Note signed into the record ✓"; }
   partsN = 0;
   seq += 1;
@@ -313,6 +335,8 @@ async function emit() {
   const q = ((await kvGet("queue:" + deviceId)) || []).concat([{ body: rec.body, sig: rec.sig }]);
   await kvSet("queue:" + deviceId, q);
   $("seq").textContent = seq; $("lasth").textContent = rec.hash.slice(0, 24) + "…";
+  if (++emits % 6 === 0) witnessNeighbours();
+  if ($("refdev").value.trim()) fetch(`/api/devices/${$("refdev").value.trim()}/bands`).then((r) => r.ok && r.json()).then((b) => { if (b && b.bands) refBands = b.bands; });
   $("kwh").textContent = kwhSum.toFixed(3) + " kWh";
   await flush();
 }
@@ -367,6 +391,103 @@ tick = async function () {
     sonic.osc[i].gain.setTargetAtTime(Math.min(1, z / 6), sonic.ctx.currentTime, 0.1);
   });
 };
+// ---------------------------------------------------------------- #32 witness co-signing
+// This phone also hears its neighbours. Every ~30 s it co-signs the latest record of up to two other machines
+// in the factory ("I was here and heard it running"), with its own audio level as evidence.
+async function witnessNeighbours() {
+  try {
+    const r = await fetch("/api/devices"); if (!r.ok) return;
+    const others = (await r.json()).filter((d) => d.device_id !== deviceId && d.state === "run").slice(0, 2);
+    let n = 0;
+    for (const d of others) {
+      const h = await (await fetch(`/api/devices/${d.device_id}/head`)).json();
+      const msg = new Uint8Array([...new TextEncoder().encode("candor-witness:"), ...h.hash.match(/../g).map((x) => parseInt(x, 16))]);
+      const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", msg));
+      const sig = await key.sign(digest);
+      const w = await fetch("/api/witness", { method: "POST", headers: { "content-type": "application/json" },
+        body: JSON.stringify({ target_hash: h.hash, witness_device: deviceId, sig, evidence: { audio_db: lastBands ? Math.round(Math.max(...lastBands)) : null } }) });
+      if (w.ok) n++;
+    }
+    if (n) $("wout").textContent = `Co-signed ${n} neighbouring machine${n > 1 ? "s" : ""} as a witness.`;
+  } catch {}
+}
+
+// ---------------------------------------------------------------- #24 camera tachometer, #26 oil level
+async function camera() {
+  const st = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment", frameRate: { ideal: 60 } } });
+  const v = $("cam"); v.srcObject = st; v.style.display = "block"; await v.play(); return [v, st];
+}
+function lumaAt(v, cv, x0, y0, w, h) {
+  cv.width = v.videoWidth; cv.height = v.videoHeight; const g = cv.getContext("2d", { willReadFrequently: true });
+  g.drawImage(v, 0, 0); return g.getImageData(x0, y0, w, h).data;
+}
+$("rpm").onclick = async () => {
+  try {
+    const [v, st] = await camera(); const cv = document.createElement("canvas"); const samples = [];
+    $("mout").textContent = "Point at a chalk mark on the spindle or pulley… measuring 6 s";
+    const t0 = performance.now();
+    await new Promise((done) => { const step = (now) => {
+      const W = v.videoWidth, H = v.videoHeight, d = lumaAt(v, cv, (W >> 1) - 20, (H >> 1) - 20, 40, 40);
+      let s = 0; for (let i = 0; i < d.length; i += 4) s += d[i] + d[i + 1] + d[i + 2]; samples.push([now, s]);
+      if (now - t0 < 6000) (v.requestVideoFrameCallback ? v.requestVideoFrameCallback((n) => step(n)) : requestAnimationFrame(step)); else done(); };
+      (v.requestVideoFrameCallback ? v.requestVideoFrameCallback((n) => step(n)) : requestAnimationFrame(step)); });
+    st.getTracks().forEach((t) => t.stop()); v.style.display = "none";
+    const ys = samples.map((p) => p[1]), mu = ys.reduce((a, b) => a + b, 0) / ys.length, x = ys.map((y) => y - mu);
+    const fps = samples.length / ((samples.at(-1)[0] - samples[0][0]) / 1000);
+    let best = 0, lag = 0;   // autocorrelation peak → period of one revolution (one mark per turn)
+    for (let L = 2; L < Math.min(x.length / 2, fps * 2); L++) { let c = 0; for (let i = 0; i + L < x.length; i++) c += x[i] * x[i + L]; if (c > best) { best = c; lag = L; } }
+    if (!lag) throw new Error("no periodic mark found");
+    const rpm = Math.round((fps / lag) * 60);
+    pendingSignals.rpm = rpm;
+    $("mout").textContent = `≈ ${rpm} RPM (camera at ${fps.toFixed(0)} fps; reliable up to ~${Math.round(fps * 30)} RPM). Signed into the next record.`;
+  } catch (e) { $("mout").textContent = "Tachometer: " + e.message; }
+};
+$("oil").onclick = async () => {
+  try {
+    const [v, st] = await camera(); $("mout").textContent = "Hold the sight glass in the centre of the frame…";
+    await new Promise((r) => setTimeout(r, 1500));
+    const cv = document.createElement("canvas"), W = v.videoWidth, H = v.videoHeight, d = lumaAt(v, cv, (W >> 1) - 10, H >> 3, 20, (H * 3) >> 2);
+    st.getTracks().forEach((t) => t.stop()); v.style.display = "none";
+    const rows = (H * 3) >> 2, prof = [];
+    for (let y = 0; y < rows; y++) { let s = 0; for (let x = 0; x < 20; x++) { const i = (y * 20 + x) * 4; s += d[i] + d[i + 1] + d[i + 2]; } prof.push(s / 60); }
+    let edge = 0, bestG = 0; for (let y = 3; y < rows - 3; y++) { const g = Math.abs(prof[y + 3] - prof[y - 3]); if (g > bestG) { bestG = g; edge = y; } }
+    const pct = Math.round(100 * (1 - edge / rows));
+    pendingSignals.oil_pct = pct;
+    $("mout").textContent = `Oil level ≈ ${pct}% of the sight glass (strongest light/dark boundary). Signed into the next record.`;
+  } catch (e) { $("mout").textContent = "Oil level: " + e.message; }
+};
+// ---------------------------------------------------------------- #23 magnetometer load proxy
+$("mag").onclick = async () => {
+  if (!("Magnetometer" in window)) { $("mout").textContent = "This browser doesn't expose the magnetometer (Chrome on Android with Generic Sensor support does)."; return; }
+  try {
+    const m = new Magnetometer({ frequency: 60 }), vals = [];
+    m.addEventListener("reading", () => vals.push(Math.hypot(m.x, m.y, m.z)));
+    m.addEventListener("error", (e) => ($("mout").textContent = "Magnetometer: " + e.error.message));
+    m.start(); $("mout").textContent = "Hold the phone on the motor casing… 3 s";
+    await new Promise((r) => setTimeout(r, 3000)); m.stop();
+    const mu = vals.reduce((a, b) => a + b, 0) / vals.length;
+    pendingSignals.mag_ut = Math.round(mu * 10) / 10;
+    $("mout").textContent = `Field ≈ ${pendingSignals.mag_ut} µT near the motor (tracks load current). Signed into the next record.`;
+  } catch (e) { $("mout").textContent = "Magnetometer: " + e.message; }
+};
+// ---------------------------------------------------------------- #33 bind to secure hardware (WebAuthn)
+const b64u = (buf) => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+const unb64u = (s) => Uint8Array.from(atob(s.replace(/-/g, "+").replace(/_/g, "/") + "===".slice((s.length + 3) % 4)), (c) => c.charCodeAt(0));
+$("bind").onclick = async () => {
+  try {
+    const ch = await (await fetch(`/api/devices/${deviceId}/attest/challenge`)).json();
+    const cred = await navigator.credentials.create({ publicKey: {
+      challenge: unb64u(ch.challenge), rp: { name: "Candor", id: location.hostname },
+      user: { id: new TextEncoder().encode(deviceId), name: deviceId, displayName: cfg?.machine || deviceId },
+      pubKeyCredParams: [{ type: "public-key", alg: -7 }, { type: "public-key", alg: -257 }],
+      authenticatorSelection: { authenticatorAttachment: "platform", userVerification: "preferred" }, attestation: "direct", timeout: 60000 } });
+    const r = await fetch(`/api/devices/${deviceId}/attest`, { method: "POST", headers: { "content-type": "application/json" },
+      body: JSON.stringify({ clientDataJSON: b64u(cred.response.clientDataJSON), attestationObject: b64u(cred.response.attestationObject) }) });
+    const j = await r.json();
+    $("mout").textContent = r.ok ? `Bound: ${j.level} (format ${j.fmt}).` : j.detail;
+  } catch (e) { $("mout").textContent = "Secure hardware: " + e.message; }
+};
+
 // ---------------------------------------------------------------- voice log (#61): spoken note → signed record
 $("vnote").onclick = () => {
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;

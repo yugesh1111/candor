@@ -30,8 +30,10 @@ OPS = ("operator@demo.candor", "sunita@demo.candor")
 def seed(ledger, hours: float = 3.0, dt: float = 15.0):
     ticks = int(hours * 3600 / dt)
     start = time.time() - hours * 3600
+    signers = {}
     for i, (dev, name, prof, rated, idle, kind, extra) in enumerate(CLUSTER + PEERS):
         signer = Signer(dev)
+        signers[dev] = signer
         ledger.register(dev, signer.pubkey, name, kind, {"rated_kw": rated, "idle_kw": idle, "profile": prof, "factory": "pfw", **extra})
         sim = MachineSim("degrading" if prof == "bearing_p" else prof, rated, idle, ticks, seed=100 + i)
         batch = []
@@ -41,6 +43,8 @@ def seed(ledger, hours: float = 3.0, dt: float = 15.0):
             if kind == "edge":  # CT-clamp meters also report power factor (feature #59)
                 m["pf"] = round(0.84 + 0.03 * ((t * 7919) % 100) / 100, 3)
                 m["temp_c"] = round(41 + 14 * (t / ticks) ** 2 + ((t * 31) % 10) / 10, 1)  # bearing housing warming (#12)
+                sag = any(abs(t - k * ticks // 5) < 3 for k in (2, 3, 4))                     # three supply sags (#28)
+                m["v"] = round((362 if sag else 412) + ((t * 13) % 9), 1)
             ts = start + t * dt
             m["op"] = OPS[0] if (t * 2) // ticks == 0 else OPS[1]   # shift A then shift B (#62)
             if dev == "cnc-07" and t == int(ticks * 0.78):
@@ -48,5 +52,15 @@ def seed(ledger, hours: float = 3.0, dt: float = 15.0):
             batch.append(signer.sign(m, ts=ts))
         for rec in batch:
             ledger.append(rec["body"], rec["sig"])
-        # anchor in hourly blocks so the anchor log looks like production
+    # Neighbouring machines in the forge co-sign every 8th record they heard (witness co-signing, #32).
+    import base64, json as _json
+    pfw = [c[0] for c in CLUSTER]
+    for i, dev in enumerate(pfw):
+        w = pfw[(i + 1) % len(pfw)]
+        rows = ledger.records(dev, limit=5000)
+        with ledger.lock, ledger.db:
+            for r in rows[::8]:
+                msg = __import__("hashlib").sha256(b"candor-witness:" + bytes.fromhex(r["hash"])).digest()
+                ledger.db.execute("INSERT OR IGNORE INTO witnesses(target_hash,target_device,witness_device,sig,evidence,ts) VALUES(?,?,?,?,?,?)",
+                                  (r["hash"], dev, w, base64.b64encode(signers[w].key.sign(msg)).decode(), _json.dumps({"audio_db": -40}), r["ts"]))
     ledger.anchor()

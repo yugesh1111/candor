@@ -112,7 +112,8 @@
           <div id="wear" class="small" style="margin-bottom:14px"></div>
           <div id="therm" class="small" style="margin-bottom:14px"></div>
           <div id="drift" class="small" style="margin-bottom:14px"></div>
-          <div id="vnotes" class="small"></div>
+          <div id="vnotes" class="small" style="margin-bottom:14px"></div>
+          <div id="psig" class="small"></div>
         </div>
         <div class="panel"><h3>Green-loan readiness</h3><div id="green"></div></div>
         <div class="panel"><h3>Pithampur cluster benchmark</h3><div id="bench"></div></div>
@@ -165,6 +166,16 @@
         <div class="panel"><h3>Pay-per-verified-hour leasing</h3>
           <div class="row" style="flex-wrap:nowrap;align-items:end"><div style="flex:1"><label>Rate, ₹ per running hour</label><input id="lrate" type="number" value="350"></div><button id="lbtn">Bill</button></div>
           <div id="lease" class="small" style="margin-top:10px"></div></div>
+        <div class="panel"><h3>Uptime credential for a lender</h3>
+          <p class="small muted">Proves the machine ran at least X% of its working time, without revealing the counts (zero-knowledge).</p>
+          <div class="row" style="flex-wrap:nowrap;align-items:end"><div style="flex:1"><label>At least … % uptime</label><input id="upt" type="number" value="60"></div><button id="ubtn" class="primary">Issue</button></div>
+          <div id="uout" class="small" style="margin-top:10px"></div></div>
+        <div class="panel" style="grid-column:1/-1"><h3>Share just what's needed</h3>
+          <p class="small muted">Give an insurer, auditor or OEM a link to one machine's records for a time window, limited to one scope. It expires, can be revoked, and is logged.</p>
+          <div class="row" style="flex-wrap:nowrap;align-items:end"><div style="flex:2"><label>Who</label><input id="daud" placeholder="insurer@example.com"></div>
+            <div style="flex:1"><label>Scope</label><select id="dscope"><option>maintenance</option><option>energy</option><option>production</option><option>full</option></select></div>
+            <div style="flex:1"><label>Last … hours</label><input id="dhrs" type="number" value="24"></div><button id="dbtn">Create link</button></div>
+          <div id="dlist" class="small" style="margin-top:10px"></div></div>
       </div>
     </section>
 
@@ -184,6 +195,10 @@
         <div class="row between"><h3 style="margin:0">Signing keys</h3><button id="revoke" class="danger own small">Revoke current key (phone lost)</button></div>
         <p class="small muted" style="margin:8px 0">Old records stay valid under the key that signed them. A revoked key can't add anything new.</p>
         <div id="keys"></div>
+      </div>
+      <div class="grid g2" style="margin-top:16px">
+        <div class="panel"><h3>Witnesses</h3><div id="wit" class="small"></div></div>
+        <div class="panel"><h3>Supply voltage</h3><div id="pq" class="small"></div></div>
       </div>
     </section>
 
@@ -304,6 +319,9 @@ async function loadTab(ch) {
     $("tchg").onclick = async () => { await post(`/api/devices/${sel}/toolchange`, { tool: "carbide insert" }); loadTab(); };
     $("therm").innerHTML = th.now_c ? `<div class="label" style="margin-bottom:4px">Bearing temperature</div><span class="mono">${th.now_c} °C</span>, rising ${th.trend_c_per_hr} °C/hr${th.hours_to_alarm ? `, reaching ${th.alarm_c} °C in about ${th.hours_to_alarm} h` : ""}.` : "";
     $("drift").innerHTML = dr.drift ? `<div class="label" style="margin-bottom:4px">Baseline</div><span style="color:var(--warn)">${dr.advice}</span>` : "";
+    const sg = await j(`/api/devices/${sel}/signals`);
+    const lbl = Object.values(sg);
+    $("psig").innerHTML = lbl.length ? `<div class="label" style="margin-bottom:4px">Measured with the phone</div>` + lbl.map((x) => `<div class="row between"><span>${x.label}</span><span class="mono">${x.latest}</span></div>`).join("") : "";
     const vn = await j(`/api/devices/${sel}/notes`);
     $("vnotes").innerHTML = vn.length ? `<div class="label" style="margin-bottom:4px">Operator voice notes</div>` + vn.slice(0, 3).map((n) => `<div style="margin-bottom:6px">“${n.note}”<div class="cite">${n.op || ""} · ${new Date(n.ts * 1000).toLocaleTimeString()} · signed record #${n.seq}</div></div>`).join("") : "";
     $("bench").innerHTML = be.peers ? `<p class="small muted">Against ${be.peers} anonymised machines in the cluster. Bars show the share of peers this machine beats.</p>` +
@@ -333,6 +351,9 @@ async function loadTab(ch) {
     $("ccts").innerHTML = cc.product ? `<div class="kv" style="display:grid;grid-template-columns:1fr auto;gap:6px 14px"><span class="muted">Indirect emissions</span><span class="mono">${cc.indirect_tco2e} tCO₂e</span><span class="muted">Production</span><span class="mono">${cc.production_t} t</span><span class="muted">Intensity</span><span class="mono">${cc.indirect_intensity_t_per_t} tCO₂e/t</span></div><p class="muted" style="margin-top:8px">${cc.evidence}</p>` : `<div class="empty">No production yet.</div>`;
   }
   if (tab === "money" && OWNER) {
+    const dl = (await j("/api/disclosures")).filter((x) => x.device_id === sel);
+    $("dlist").innerHTML = dl.map((x) => `<div class="row between" style="padding:6px 0;border-bottom:1px solid var(--line-2);flex-wrap:nowrap"><div>${x.audience} · <b>${x.scope}</b><div class="cite">/api/disclosures/${x.token} · ${x.revoked ? "revoked" : "expires " + new Date(x.expires * 1000).toLocaleDateString()}</div></div>${x.revoked ? "" : `<div class="row" style="flex-wrap:nowrap"><a class="btn small" target="_blank" href="/api/disclosures/${x.token}">Open</a><button class="ghost small" data-rv="${x.token}">Revoke</button></div>`}</div>`).join("");
+    document.querySelectorAll("[data-rv]").forEach((b) => (b.onclick = async () => { await j(`/api/disclosures/${b.dataset.rv}`, { method: "DELETE" }); loadTab(); }));
     const [sc, lo, wa, ins] = await Promise.all([j(`/api/devices/${sel}/schedule`), j(`/api/devices/${sel}/loans`), j(`/api/devices/${sel}/warranty`), j(`/api/devices/${sel}/insurance`)]);
     $("sched").innerHTML = sc.energy_cost_inr ? `<div class="readout"><div class="v">${inr(sc.saving_inr_year)}<small>/yr</small></div><div class="l">by moving ${(sc.peak_share * 100).toFixed(0)}% of energy out of peak hours</div></div><p style="margin-top:10px">${sc.advice}</p><p class="muted">Tariff: ${sc.tariff}</p>` : "";
     $("loans").innerHTML = `<p class="muted">Readiness score <span class="mono">${lo.score}</span>. Offers: ${lo.source}.</p>` + lo.offers.map((o) => `<div class="row between" style="padding:8px 0;border-bottom:1px solid var(--line-2);flex-wrap:nowrap"><div>${o.lender}<div class="cite">−${o.rate_cut_bps} bps · up to ${inr(o.max_inr)} · needs ${o.min_score}</div></div><span class="pill ${o.eligible ? "ok" : ""}">${o.eligible ? "eligible" : "not yet"}</span></div>`).join("");
@@ -344,6 +365,11 @@ async function loadTab(ch) {
     const it = await j(`/api/devices/${sel}/integrity`);
     $("chain").className = "banner " + (ch.ok ? "ok" : "bad");
     $("chain").innerHTML = ch.ok ? `All ${ch.count} records are signed by this machine's key and chained. Nothing has been altered.` : `History was altered at record ${ch.first_bad_seq}: ${ch.reason}. Every agent claim built on it is now flagged.`;
+    const [wt, pq, at] = await Promise.all([j(`/api/devices/${sel}/witnesses`), j(`/api/devices/${sel}/powerquality`), j(`/api/devices/${sel}/attestation`)]);
+    $("wit").innerHTML = `<p><span class="mono">${wt.witnessed_records}</span> of ${wt.records} records co-signed by neighbouring machines${wt.by.length ? ` (${wt.by.join(", ")})` : ""}. Faking production would also mean faking the machines next to it.</p>
+      <p class="muted">Signing key ${at.bound ? `bound to secure hardware: <b>${at.level}</b>` : "not yet bound to secure hardware. Use “Bind key” on the phone."}</p>`;
+    $("pq").innerHTML = pq.avg_v ? `<p>Average <span class="mono">${pq.avg_v} V</span>, minimum <span class="mono">${pq.min_v} V</span>, <b>${pq.sag_count}</b> sag${pq.sag_count === 1 ? "" : "s"} below 90% of nominal.</p>` +
+      pq.sags.map((e) => `<div class="cite">${new Date(e.start * 1000).toLocaleTimeString()} · down to ${e.min_v} V · ${e.faults_after} fault readings within 15 min</div>`).join("") + `<p style="margin-top:8px">${pq.advice}</p>` : `<span class="muted">${pq.note}</span>`;
     const ks = await j(`/api/devices/${sel}/keys`);
     $("keys").innerHTML = ks.map((k) => `<div class="claim" style="grid-template-columns:92px 1fr"><span class="pill ${k.revoked ? "" : "ok"}">${k.revoked ? "retired" : "active"}</span><div><span class="hash">${k.pubkey}</span><div class="cite">signs records from #${k.from_seq}${k.revoked ? ` · ${k.reason} ${new Date(k.revoked * 1000).toLocaleString()}` : ""}</div></div></div>`).join("");
     $("heatcap").textContent = `${it.records} records · ${it.altered} altered`;
@@ -398,6 +424,12 @@ $("rbtn").onclick = async () => {
   try { const r = await post("/api/rollup", { own_certificate: window.lastCert, upstream_certificates: $("ups").value.split(",").map((x) => x.trim()).filter(Boolean) });
     $("roll").innerHTML = `Whole part: at most <b class="mono">${r.total_kg_per_part}</b> kg CO₂e (own ${r.own_kg_per_part} + upstream ${r.upstream_kg_per_part}). ${r.upstream.map((u) => `<a href="${u.verify}" target="_blank">${u.machine}</a>`).join(" · ")}<div class="cite">${r.note}</div>`;
   } catch (e) { $("roll").innerHTML = `<span style="color:var(--bad)">${e.message}</span>`; } };
+$("dbtn").onclick = async () => { try { await post(`/api/devices/${sel}/disclosures`, { audience: $("daud").value || "auditor@example.com", scope: $("dscope").value, hours: +$("dhrs").value }); loadTab(); } catch (e) { alert(e.message); } };
+$("ubtn").onclick = async () => {
+  $("uout").innerHTML = `<span class="muted">Generating the zero-knowledge proof…</span>`;
+  try { const c = await post(`/api/devices/${sel}/uptime-certificate`, { threshold_pct: +$("upt").value });
+    $("uout").innerHTML = `<span class="pill ok"><span class="dot"></span>Proof generated</span> ${c.claim}. <a href="/verify/${c.id}" target="_blank">Verify →</a> · <a href="/api/certificates/${c.id}/offline.html">offline copy</a>`;
+  } catch (e) { $("uout").innerHTML = `<span class="pill bad">Refused</span> ${e.message}`; } };
 $("restore").onclick = async () => { await post(`/api/demo/restore/${sel}`); $("tmsg").innerHTML = ""; refresh(); };
 $("issue").onclick = async () => {
   $("cert").innerHTML = `<span class="muted">Generating the zero-knowledge proof…</span>`;

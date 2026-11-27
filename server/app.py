@@ -18,7 +18,7 @@ from fastapi.responses import FileResponse, JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
-from . import agents, analytics, auth as authmod, extras, wave3, wave4, wave5, zk
+from . import agents, analytics, auth as authmod, extras, wave3, wave4, wave5, wave6, zk
 from .ledger import Ledger, LedgerError
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -32,6 +32,7 @@ auth = authmod.Auth(ledger, DATA)
 extras.init(ledger)
 wave3.init(ledger)
 wave5.init(ledger)
+wave6.init(ledger)
 DEMO_FACTORY = "pfw"
 _tamper_backup: dict[str, tuple[str, str]] = {}
 
@@ -821,6 +822,161 @@ def fl_round(request: Request):
     model = wave5.fed_avg(updates)
     model["factories"] = len(factories)
     return model
+
+
+# ---------------------------------------------------------------- sixth wave: sensing & trust
+@app.get("/api/devices/{device_id}/powerquality")
+def powerquality(device_id: str, request: Request):
+    _access(request, device_id)
+    return wave6.power_quality(ledger.records(device_id, limit=5000)) or {"note": "no voltage readings (needs the Linux edge box meter)"}
+
+
+@app.get("/api/devices/{device_id}/bands")
+def bands(device_id: str, request: Request):
+    _access(request, device_id, "owner", "operator")
+    return wave6.latest_bands(ledger.records(device_id, limit=50)) or {"note": "no spectrum yet"}
+
+
+@app.get("/api/devices/{device_id}/signals")
+def signals(device_id: str, request: Request):
+    _access(request, device_id)
+    return wave6.phone_signals(ledger.records(device_id, limit=5000))
+
+
+class Witness(BaseModel):
+    target_hash: str
+    witness_device: str
+    sig: str
+    evidence: dict | None = None
+
+
+@app.post("/api/witness")
+def witness(w: Witness):
+    """#32 A neighbouring machine co-signs 'I heard this record's machine at this moment'. Authenticated by its own key."""
+    try:
+        return wave6.add_witness(ledger, w.target_hash, w.witness_device, w.sig, w.evidence)
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+
+
+@app.get("/api/devices/{device_id}/witnesses")
+def get_witnesses(device_id: str):
+    _dev(device_id)
+    return wave6.witnesses(ledger, device_id)
+
+
+@app.get("/api/devices/{device_id}/attest/challenge")
+def attest_challenge(device_id: str, request: Request):
+    _access(request, device_id, "owner", "operator")
+    return {"challenge": wave6.challenge(ledger, device_id), "rp": request.url.hostname}
+
+
+class Attest(BaseModel):
+    clientDataJSON: str
+    attestationObject: str
+
+
+@app.post("/api/devices/{device_id}/attest")
+def attest(device_id: str, a: Attest, request: Request):
+    _access(request, device_id, "owner", "operator")
+    origin = request.headers.get("origin") or f"{request.url.scheme}://{request.url.netloc}"
+    try:
+        return wave6.attest(ledger, device_id, a.clientDataJSON, a.attestationObject, origin)
+    except (ValueError, KeyError, IndexError) as e:
+        raise HTTPException(400, f"attestation rejected: {e}")
+
+
+@app.get("/api/devices/{device_id}/attestation")
+def get_attestation(device_id: str):
+    _dev(device_id)
+    return wave6.attestation(ledger, device_id)
+
+
+class Disclose(BaseModel):
+    audience: str
+    scope: str = "maintenance"
+    hours: float = 24
+    days: int = 7
+
+
+@app.post("/api/devices/{device_id}/disclosures")
+def disclose(device_id: str, d: Disclose, request: Request):
+    u = _access(request, device_id, "owner")
+    now = time.time()
+    try:
+        out = wave6.create_disclosure(ledger, u["factory_id"], device_id, d.audience, d.scope, now - d.hours * 3600, now, d.days)
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+    auth.grant(u["factory_id"], d.audience, f"disclosure:{d.scope}:{device_id}")   # also lands in the consent ledger
+    return out
+
+
+@app.get("/api/disclosures")
+def list_disclosures(request: Request):
+    u = auth.require(request, "owner")
+    return wave6.disclosures(ledger, u["factory_id"])
+
+
+@app.delete("/api/disclosures/{token}")
+def del_disclosure(token: str, request: Request):
+    u = auth.require(request, "owner")
+    wave6.revoke_disclosure(ledger, u["factory_id"], token)
+    return wave6.disclosures(ledger, u["factory_id"])
+
+
+@app.get("/api/disclosures/{token}")
+def read_disclosure(token: str):
+    try:
+        return wave6.read_disclosure(ledger, token)
+    except ValueError as e:
+        raise HTTPException(404, str(e))
+
+
+class UptimeReq(BaseModel):
+    threshold_pct: float = 70.0
+    audience: str = "lender"
+
+
+@app.post("/api/devices/{device_id}/uptime-certificate")
+def uptime_certificate(device_id: str, req: UptimeReq, request: Request):
+    """#37 ZK proof that the machine ran at least X% of observed intervals, hiding the counts."""
+    _access(request, device_id, "owner")
+    d = _dev(device_id)
+    ledger.anchor()
+    recs = ledger.records(device_id, limit=5000)
+    if not recs:
+        raise HTTPException(400, "no records")
+    states = [json.loads(r["body"])["m"].get("state") for r in recs]
+    run, total = sum(1 for x in states if x == "run"), sum(1 for x in states if x != "off")
+    proof = zk.prove_uptime(run, total, req.threshold_pct)
+    if proof["status"] == "not_met":
+        raise HTTPException(422, proof["note"])
+    cid = secrets.token_urlsafe(9)
+    doc = {"id": cid, "type": "candor.uptime.v1", "issued": time.time(), "buyer": req.audience, "machine": d["machine"],
+           "device": device_id, "device_pubkey": d["pubkey"], "product": d["meta"].get("product", analytics.DEFAULTS["product"]),
+           "cn_code": "-", "period": [recs[0]["ts"], recs[-1]["ts"]],
+           "records": {"from_seq": json.loads(recs[0]["body"])["seq"], "to_seq": json.loads(recs[-1]["body"])["seq"], "head": recs[-1]["hash"]},
+           "claim": f"Ran at least {req.threshold_pct:g}% of its working time", "threshold_pct": req.threshold_pct,
+           "zk": proof, "issuer_pubkey": ISSUER_PUB}
+    payload = json.dumps(doc, sort_keys=True, separators=(",", ":"))
+    digest = hashlib.sha256(payload.encode()).digest()
+    out = {**doc, "payload": payload, "payload_sha256": digest.hex(), "issuer_sig": base64.b64encode(ISSUER.sign(digest)).decode()}
+    ledger.save_certificate(cid, out)
+    return out
+
+
+@app.get("/api/certificates/{cert_id}/offline.html")
+def offline(cert_id: str):
+    """#40 Self-contained HTML that verifies the certificate with no internet connection."""
+    c = ledger.certificate(cert_id)
+    if not c:
+        raise HTTPException(404, "no such certificate")
+    p = json.loads(c["payload"])
+    head = ledger.record(p["records"]["head"])
+    vkf = WEB / "zk" / ("uptime_vk.json" if p.get("type") == "candor.uptime.v1" else "verification_key.json")
+    html = wave6.offline_bundle(c, ledger.inclusion(p["records"]["head"]), {"body": head["body"], "sig": head["sig"]} if head else None,
+                                json.loads(vkf.read_text()) if vkf.exists() else None, (WEB / "snarkjs.min.js").read_text(), ISSUER_PUB)
+    return Response(html, media_type="text/html", headers={"Content-Disposition": f'attachment; filename="candor-certificate-{cert_id}.html"'})
 
 
 # ---------------------------------------------------------------- accounts

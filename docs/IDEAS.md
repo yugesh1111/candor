@@ -6,13 +6,13 @@ Ideas tagged S are being folded into the prototype; the rest feed the pitch's "w
 ## A. Sensing a machine with what's already in the room
 | # | Idea | Effort |
 |---|---|---|
-| 22 | **Shop-floor noise immunity**: a second phone records the room, and Candor subtracts it so the neighbour's press doesn't trigger alarms | M |
-| 23 | **Magnetometer current sensing**: the phone's compass picks up the motor's 50 Hz magnetic field, giving load with no CT clamp | M |
-| 24 | **Camera tachometer**: point the camera at a chalk mark on a pulley to get RPM from the frame flicker | M |
+| 22 | **Shop-floor noise immunity**: a second phone records the room, and Candor subtracts it so the neighbour's press doesn't trigger alarms | M ✅ |
+| 23 | **Magnetometer current sensing**: the phone's compass picks up the motor's 50 Hz magnetic field, giving load with no CT clamp | M ✅ |
+| 24 | **Camera tachometer**: point the camera at a chalk mark on a pulley to get RPM from the frame flicker | M ✅ |
 | 25 | **Thermal proxy**: the phone's own battery temperature, while clamped to the casing, trends with bearing heat | S ✅ |
-| 26 | **Coolant / oil-level check with the camera**: snap a photo of the sight glass and read the level | M |
+| 26 | **Coolant / oil-level check with the camera**: snap a photo of the sight glass and read the level | M ✅ |
 | 27 | **Tool-wear clock**: count cutting seconds per tool insert and warn before the insert dulls | S ✅ |
-| 28 | **Power-quality sentry**: voltage-sag events from the CT clamp, the #1 hidden killer of motors in MP industrial areas | M |
+| 28 | **Power-quality sentry**: voltage-sag events from the CT clamp, the #1 hidden killer of motors in MP industrial areas | M ✅ |
 | 29 | **"Listen like a fitter" mode**: plays the machine's anomaly band out loud, shifted to the audible range, so a fitter can hear what the model hears | S ✅ |
 | 30 | **Retrofit QR tag**: each machine gets a printed QR; scanning it opens its live health and passport | S ✅ |
 
@@ -20,15 +20,15 @@ Ideas tagged S are being folded into the prototype; the rest feed the pitch's "w
 | # | Idea | Effort |
 |---|---|---|
 | 31 | **Bitcoin timestamping via OpenTimestamps**: anchor roots in Bitcoin for free, with no token and no gas | S ✅ |
-| 32 | **Witness co-signing**: a neighbouring machine's phone co-signs "I heard machine 7 running at 10:02", which makes faking production much harder | M |
-| 33 | **Device attestation**: Android Key Attestation proves the key lives in the phone's secure hardware | M |
+| 32 | **Witness co-signing**: a neighbouring machine's phone co-signs "I heard machine 7 running at 10:02", which makes faking production much harder | M ✅ |
+| 33 | **Device attestation**: Android Key Attestation proves the key lives in the phone's secure hardware | M ✅ |
 | 34 | **Key rotation and revocation**: a lost phone can be revoked without breaking the history | S ✅ |
-| 35 | **Selective disclosure**: share only the week's maintenance records with an insurer, without the energy data | M |
+| 35 | **Selective disclosure**: share only the week's maintenance records with an insurer, without the energy data | M ✅ |
 | 36 | **W3C Verifiable Credential export**: the carbon certificate as a standard VC, for any wallet or the EU registry | S ✅ |
-| 37 | **ZK proof of uptime**: "this machine ran more than 90% of shifts" for a lender, without revealing the order book | M |
+| 37 | **ZK proof of uptime**: "this machine ran more than 90% of shifts" for a lender, without revealing the order book | M ✅ |
 | 38 | **Consent ledger**: every share of data is itself a signed record the factory can audit | S ✅ |
 | 39 | **Tamper heatmap**: a timeline showing exactly which minutes of history have been touched | S ✅ |
-| 40 | **Offline verification**: the certificate as a self-contained PDF + QR that verifies with no internet | M |
+| 40 | **Offline verification**: the certificate as a self-contained PDF + QR that verifies with no internet | M ✅ |
 
 ## C. Agents and decisions
 | # | Idea | Effort |

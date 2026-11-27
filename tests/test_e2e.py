@@ -272,3 +272,46 @@ def test_wave5_people_cluster(c):
     assert fl["factories"] >= 3 and "bearing" in fl["classes"]
     login(c, "operator")
     assert c.get("/api/operators/sunita@demo.candor/passport").status_code == 403
+
+
+def test_wave6_sensing_trust(c):
+    import base64 as b64
+    from server import wave6
+    login(c, "owner")
+    pq = c.get("/api/devices/press-02/powerquality").json()
+    assert pq["sag_count"] >= 2 and pq["min_v"] < 380
+    # 22 room reference: spectrum in signed records, subtraction is power-domain
+    s = Signer("ref-room")
+    c.post("/api/devices", json={"device_id": "ref-room", "pubkey": s.pubkey, "machine": "Room reference"})
+    c.post("/api/records", json=s.sign({"health": 100, "state": "off", "kwh": 0, "parts": 0, "bands": [-60.0] * 12}))
+    assert c.get("/api/devices/ref-room/bands").json()["bands"][0] == -60.0
+    assert wave6.subtract_reference([-50.0], [-60.0])[0] < -50.0
+    # 24 26 23 phone signals
+    c.post("/api/records", json=s.sign({"health": 100, "state": "run", "kwh": 0, "parts": 0, "rpm": 742, "oil_pct": 63, "mag_ut": 51.2}))
+    sig = c.get("/api/devices/ref-room/signals").json()
+    assert sig["rpm"]["latest"] == 742 and sig["oil_pct"]["latest"] == 63 and sig["mag_ut"]["latest"] == 51.2
+    # 32 witness co-signing: ref-room witnesses vmc-03's head with its own key
+    head = c.get("/api/devices/vmc-03/head").json()["hash"]
+    wsig = b64.b64encode(s.key.sign(wave6.witness_message(head))).decode()
+    assert c.post("/api/witness", json={"target_hash": head, "witness_device": "ref-room", "sig": wsig, "evidence": {"audio_db": -41}}).status_code == 200
+    assert c.post("/api/witness", json={"target_hash": head, "witness_device": "ref-room", "sig": "AAAA"}).status_code == 400
+    assert c.get("/api/devices/vmc-03/witnesses").json()["witnessed_records"] == 1
+    # 33 attestation: challenge issued; a forged registration is rejected
+    ch = c.get("/api/devices/vmc-03/attest/challenge").json()["challenge"]
+    cd = b64.urlsafe_b64encode(json.dumps({"type": "webauthn.create", "challenge": "wrong", "origin": "http://testserver"}).encode()).decode()
+    assert c.post("/api/devices/vmc-03/attest", json={"clientDataJSON": cd, "attestationObject": "oA=="}).status_code == 400
+    assert c.get("/api/devices/vmc-03/attestation").json()["bound"] is False
+    # 35 selective disclosure: maintenance scope hides energy fields
+    d = c.post("/api/devices/cnc-07/disclosures", json={"audience": "insurer@example.com", "scope": "maintenance", "hours": 1}).json()
+    c.cookies.clear()
+    r = c.get(d["url"]).json()
+    assert r["records"] and "kwh" not in r["records"][0]["m"] and "health" in r["records"][0]["m"]
+    login(c, "owner")
+    c.delete(f"/api/disclosures/{d['token']}")
+    assert c.get(d["url"]).status_code == 404
+    # 37 ZK uptime credential + 40 offline bundle
+    u = c.post("/api/devices/vmc-03/uptime-certificate", json={"threshold_pct": 50}).json()
+    assert u["zk"]["status"] == "proved" and u["zk"]["self_check"] is True
+    assert c.post("/api/devices/lathe-11/uptime-certificate", json={"threshold_pct": 99}).status_code == 422
+    html = c.get(f"/api/certificates/{u['id']}/offline.html").text
+    assert "snarkjs" in html and u["payload_sha256"] in html.replace("\\\\", "")

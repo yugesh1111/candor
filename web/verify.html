@@ -40,7 +40,7 @@
   <div class="card" style="margin-top:16px">
     <h3>What stays private</h3>
     <p class="small" style="margin:0">The factory's energy bill and production volume are <b>not</b> revealed to you. The zero-knowledge proof only shows that they satisfy the claim. An accredited CBAM verifier can, with the factory's consent, run the full audit below.</p>
-    <button id="full" style="margin-top:12px">Run full audit (accredited verifier)</button>
+    <div class="row" style="margin-top:12px"><button id="full">Run full audit (accredited verifier)</button><a id="offline" class="btn" href="#">Download offline copy</a><a id="vc" class="btn" href="#">W3C credential</a></div>
     <div id="fullout" class="small" style="margin-top:10px"></div>
   </div>
 </div>
@@ -49,6 +49,8 @@
 import { sha256hex, verifySig, verifyMerkle, verifyChain } from "/static/js/crypto.js";
 const $ = (id) => document.getElementById(id);
 const id = location.pathname.split("/").pop();
+document.getElementById("offline").href = `/api/certificates/${id}/offline.html`;
+document.getElementById("vc").href = `/api/certificates/${id}/vc`;
 const j = (u) => fetch(u).then((r) => (r.ok ? r.json() : Promise.reject(new Error(r.status))));
 const checks = [];
 function step(title) {
@@ -97,15 +99,20 @@ async function run() {
   await sleep(250);
 
   // 4. zero-knowledge proof
-  s = step("Zero-knowledge proof: emissions per part are under the limit");
+  s = step("Zero-knowledge proof of the claim");
   const z = P.zk;
   if (z.status !== "proved") { s(false, `No proof attached (${z.status}).`); }
   else {
     const vk = await j(z.verification_key);
     const ok = await snarkjs.groth16.verify(vk, z.publicSignals, z.proof);
+    if (P.type === "candor.uptime.v1") {
+      const pubOk = +z.publicSignals[1] === z.public.threshold_bp && Math.abs(z.public.threshold_bp - P.threshold_pct * 100) < 1;
+      s(ok && pubOk, `Groth16 on BN254 · public input: at least ${z.public.threshold_bp / 100}% uptime · run and total counts stay private · commitment ${z.commitment.slice(0, 18)}…`, JSON.stringify(z.proof, null, 1));
+    } else {
     const pubOk = +z.publicSignals[1] === z.public.ef_mg_per_wh && +z.publicSignals[2] === z.public.threshold_mg_per_part &&
       Math.abs(z.public.threshold_mg_per_part - P.threshold_kg_per_part * 1e6) < 1 && Math.abs(z.public.ef_mg_per_wh - P.grid_ef_kg_kwh * 1000) < 1;
     s(ok && pubOk, `Groth16 on BN254 · public inputs: grid factor ${z.public.ef_mg_per_wh} mg/Wh, limit ${z.public.threshold_mg_per_part.toLocaleString()} mg/part · commitment ${z.commitment.slice(0, 18)}…`, JSON.stringify(z.proof, null, 1));
+    }
   }
   const all = checks.every(Boolean);
   $("seal").className = "seal " + (all ? "ok" : "bad"); $("seal").textContent = all ? "✓" : "✕";
