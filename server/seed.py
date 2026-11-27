@@ -32,6 +32,7 @@ def seed(ledger, hours: float = 3.0, dt: float = 15.0):
             m["src"] = "metered" if kind == "edge" else "estimated"
             if kind == "edge":  # CT-clamp meters also report power factor (feature #59)
                 m["pf"] = round(0.84 + 0.03 * ((t * 7919) % 100) / 100, 3)
+                m["temp_c"] = round(41 + 14 * (t / ticks) ** 2 + ((t * 31) % 10) / 10, 1)  # bearing housing warming (#12)
             batch.append(signer.sign(m, ts=start + t * dt))
         for rec in batch:
             ledger.append(rec["body"], rec["sig"])

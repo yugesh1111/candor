@@ -18,7 +18,7 @@ from fastapi.responses import FileResponse, JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
-from . import agents, analytics, auth as authmod, extras, zk
+from . import agents, analytics, auth as authmod, extras, wave3, zk
 from .ledger import Ledger, LedgerError
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -30,6 +30,7 @@ ANCHOR_EVERY_S = int(os.environ.get("CANDOR_ANCHOR_EVERY_S", "60"))
 ledger = Ledger(str(DATA / "candor.db"))
 auth = authmod.Auth(ledger, DATA)
 extras.init(ledger)
+wave3.init(ledger)
 DEMO_FACTORY = "pfw"
 _tamper_backup: dict[str, tuple[str, str]] = {}
 
@@ -329,7 +330,9 @@ def alerts(request: Request, since: float = 0):
         if sev:
             msg = f"{d['machine']}: {top or 'health'}"
             msg += f", stop within {ttf['minutes']:.0f} min" if ttf.get("minutes") else f", health {h:.0f}"
-            out.append({"device": d["device_id"], "machine": d["machine"], "severity": sev, "message": msg, "ts": s["last_ts"]})
+            a = {"device": d["device_id"], "machine": d["machine"], "severity": sev, "message": msg, "ts": s["last_ts"]}
+            a["safety"] = wave3.safety(a)
+            out.append(a)
     return sorted(out, key=lambda a: -a["severity"])
 
 
@@ -479,6 +482,78 @@ def capsule(request: Request):
 def tags(request: Request):
     u = auth.require(request, "owner", "operator")
     return [{"device_id": d["device_id"], "machine": d["machine"]} for d in ledger.devices() if d["meta"].get("factory") == u["factory_id"]]
+
+
+# ---------------------------------------------------------------- third wave
+class NewKey(BaseModel):
+    pubkey: str
+    reason: str = "phone replaced"
+
+
+@app.post("/api/devices/{device_id}/rotate")
+def rotate(device_id: str, k: NewKey, request: Request):
+    _access(request, device_id, "owner")
+    return ledger.rotate(device_id, k.pubkey, k.reason)
+
+
+@app.post("/api/devices/{device_id}/revoke")
+def revoke_key(device_id: str, request: Request):
+    _access(request, device_id, "owner")
+    return ledger.revoke(device_id, "revoked by owner")
+
+
+@app.get("/api/devices/{device_id}/keys")
+def keys(device_id: str):
+    _dev(device_id)
+    return ledger.keys(device_id)   # public: verifiers need the key history
+
+
+@app.get("/api/certificates/{cert_id}/vc")
+def cert_vc(cert_id: str, request: Request):
+    c = ledger.certificate(cert_id)
+    if not c:
+        raise HTTPException(404, "no such certificate")
+    base = str(request.base_url).rstrip("/")
+    return wave3.to_vc(c, base, ISSUER_PUB, lambda b: ISSUER.sign(b))
+
+
+@app.get("/api/devices/{device_id}/drift")
+def drift(device_id: str, request: Request):
+    _access(request, device_id)
+    return wave3.drift(_summary(device_id))
+
+
+@app.get("/api/devices/{device_id}/conflicts")
+def conflicts(device_id: str, request: Request):
+    _access(request, device_id, "owner")
+    return wave3.conflicts(_summary(device_id))
+
+
+@app.get("/api/devices/{device_id}/toolwear")
+def toolwear(device_id: str, request: Request):
+    _access(request, device_id)
+    return wave3.tool_wear(ledger, device_id, _dev(device_id)["meta"])
+
+
+class ToolChange(BaseModel):
+    tool: str = "carbide insert"
+
+
+@app.post("/api/devices/{device_id}/toolchange")
+def toolchange(device_id: str, t: ToolChange, request: Request):
+    u = _access(request, device_id, "owner", "operator")
+    return wave3.tool_change(ledger, device_id, t.tool, u["email"])
+
+
+@app.get("/api/devices/{device_id}/thermal")
+def thermal(device_id: str, request: Request):
+    _access(request, device_id)
+    return wave3.thermal(ledger.records(device_id, limit=2000)) or {"note": "no temperature probe on this machine"}
+
+
+@app.get("/api/spec")
+def spec():
+    return wave3.SPEC
 
 
 # ---------------------------------------------------------------- accounts

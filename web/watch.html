@@ -54,6 +54,10 @@ async function poll() {
     const key = top ? top.device + sev : "";
     if (key && key !== lastKey) {
       if (armed && navigator.vibrate) navigator.vibrate(PAT[sev]);
+      if (armed && top.safety) {   // safety interlock advice (#66): spoken, in Hindi first
+        const u = new SpeechSynthesisUtterance(top.safety.say_hi); u.lang = "hi-IN"; u.rate = 1.05;
+        speechSynthesis.cancel(); speechSynthesis.speak(u);
+      }
       if (reg && Notification.permission === "granted")
         reg.showNotification(`Candor · ${TITLE[sev]}`, { body: top.message, vibrate: PAT[sev], tag: "candor-" + top.device, renotify: true, requireInteraction: sev === 3 });
     }

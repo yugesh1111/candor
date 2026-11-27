@@ -9,11 +9,11 @@ Ideas tagged S are being folded into the prototype; the rest feed the pitch's "w
 | 22 | **Shop-floor noise immunity**: a second phone records the room, and Candor subtracts it so the neighbour's press doesn't trigger alarms | M |
 | 23 | **Magnetometer current sensing**: the phone's compass picks up the motor's 50 Hz magnetic field, giving load with no CT clamp | M |
 | 24 | **Camera tachometer**: point the camera at a chalk mark on a pulley to get RPM from the frame flicker | M |
-| 25 | **Thermal proxy**: the phone's own battery temperature, while clamped to the casing, trends with bearing heat | S |
+| 25 | **Thermal proxy**: the phone's own battery temperature, while clamped to the casing, trends with bearing heat | S ✅ |
 | 26 | **Coolant / oil-level check with the camera**: snap a photo of the sight glass and read the level | M |
-| 27 | **Tool-wear clock**: count cutting seconds per tool insert and warn before the insert dulls | S |
+| 27 | **Tool-wear clock**: count cutting seconds per tool insert and warn before the insert dulls | S ✅ |
 | 28 | **Power-quality sentry**: voltage-sag events from the CT clamp, the #1 hidden killer of motors in MP industrial areas | M |
-| 29 | **"Listen like a fitter" mode**: plays the machine's anomaly band out loud, shifted to the audible range, so a fitter can hear what the model hears | S |
+| 29 | **"Listen like a fitter" mode**: plays the machine's anomaly band out loud, shifted to the audible range, so a fitter can hear what the model hears | S ✅ |
 | 30 | **Retrofit QR tag**: each machine gets a printed QR; scanning it opens its live health and passport | S ✅ |
 
 ## B. Trust and cryptography
@@ -35,7 +35,7 @@ Ideas tagged S are being folded into the prototype; the rest feed the pitch's "w
 |---|---|---|
 | 41 | **Spare-parts agent**: matches the predicted bearing to suppliers in Indore and Pithampur, with lead time | M |
 | 42 | **Shift scheduler agent**: moves energy-heavy jobs to off-peak MP tariff hours (time-of-day tariff savings) | M |
-| 43 | **Root-cause agent**: correlates faults with operator, shift, material batch and power-quality events | M |
+| 43 | **Root-cause agent**: correlates faults with operator, shift, material batch and power-quality events | M ✅ |
 | 44 | **"Ask your machine" chat**: "Why were you idle on Tuesday?", answered only from signed records with citations | S ✅ |
 | 45 | **Warranty-claim agent**: drafts a claim to the OEM, attaching signed proof the machine was run within spec | M |
 | 46 | **Insurance agent**: verified maintenance means lower premiums, so it produces a breakdown-insurance dossier | L |
@@ -66,7 +66,7 @@ Ideas tagged S are being folded into the prototype; the rest feed the pitch's "w
 | 63 | **Safety interlock advice**: a severe fault plus an operator nearby triggers a loud spoken warning | S |
 | 64 | **Feature-phone access**: health via a missed call or SMS for owners without smartphones | L |
 | 65 | **Fitter marketplace**: verified fault + location → nearest certified fitter, with signed proof the job was completed | L |
-| 66 | **Night-shift guardian**: overnight anomaly → WhatsApp voice note to the owner (in Hindi) | M |
+| 66 | **Night-shift guardian**: overnight anomaly → WhatsApp voice note to the owner (in Hindi) | M ✅ |
 
 ## F. Cluster and public systems
 | # | Idea | Effort |

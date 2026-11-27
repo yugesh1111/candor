@@ -53,6 +53,14 @@ CREATE TABLE IF NOT EXISTS anchors (
   created REAL NOT NULL,
   prev_root TEXT NOT NULL
 );
+CREATE TABLE IF NOT EXISTS device_keys (      -- key history: rotation and revocation (#25)
+  device_id TEXT NOT NULL,
+  pubkey TEXT NOT NULL,
+  from_seq INTEGER NOT NULL,
+  revoked REAL,
+  reason TEXT,
+  PRIMARY KEY (device_id, from_seq)
+);
 CREATE TABLE IF NOT EXISTS certificates (
   id TEXT PRIMARY KEY,
   doc TEXT NOT NULL,
@@ -143,6 +151,9 @@ class Ledger:
         self._local = threading.local()
         self.lock = threading.RLock()
         self.db.executescript(SCHEMA)
+        with self.db:  # migrate databases created before key history existed
+            self.db.execute("INSERT OR IGNORE INTO device_keys(device_id,pubkey,from_seq) "
+                            "SELECT device_id,pubkey,1 FROM devices WHERE device_id NOT IN (SELECT device_id FROM device_keys)")
 
     @property
     def db(self) -> sqlite3.Connection:
@@ -169,6 +180,40 @@ class Ledger:
                 "ON CONFLICT(device_id) DO UPDATE SET machine=excluded.machine, meta=excluded.meta",
                 (device_id, pubkey, machine, kind, json.dumps(meta or {}), time.time()),
             )
+            self.db.execute("INSERT OR IGNORE INTO device_keys(device_id,pubkey,from_seq) VALUES(?,?,1)", (device_id, pubkey))
+
+    # -- key rotation & revocation (#25)
+    def keys(self, device_id: str) -> list[dict]:
+        return [dict(r) for r in self.db.execute("SELECT * FROM device_keys WHERE device_id=? ORDER BY from_seq", (device_id,))]
+
+    def key_at(self, device_id: str, seq: int) -> str | None:
+        r = self.db.execute("SELECT pubkey FROM device_keys WHERE device_id=? AND from_seq<=? ORDER BY from_seq DESC LIMIT 1",
+                            (device_id, seq)).fetchone()
+        return r["pubkey"] if r else None
+
+    def rotate(self, device_id: str, new_pubkey: str, reason: str = "rotated") -> dict:
+        """Retire the current key (e.g. phone lost or replaced) and accept a new one from the next record on.
+        History signed by the old key stays valid; anything the old key signs from now on is rejected."""
+        if len(b64d(new_pubkey)) != 32:
+            raise LedgerError("pubkey must be a raw 32-byte Ed25519 key (base64)")
+        with self.lock, self.db:
+            seq, _ = self.head(device_id)
+            now = time.time()
+            self.db.execute("UPDATE device_keys SET revoked=?, reason=? WHERE device_id=? AND revoked IS NULL", (now, reason, device_id))
+            self.db.execute("INSERT OR REPLACE INTO device_keys(device_id,pubkey,from_seq) VALUES(?,?,?)", (device_id, new_pubkey, seq + 1))
+            self.db.execute("UPDATE devices SET pubkey=? WHERE device_id=?", (new_pubkey, device_id))
+        return {"device_id": device_id, "from_seq": seq + 1, "keys": self.keys(device_id)}
+
+    def revoke(self, device_id: str, reason: str = "revoked") -> dict:
+        """Stop accepting anything from this device until a new key is registered."""
+        with self.lock, self.db:
+            self.db.execute("UPDATE device_keys SET revoked=?, reason=? WHERE device_id=? AND revoked IS NULL", (time.time(), reason, device_id))
+        return {"device_id": device_id, "keys": self.keys(device_id)}
+
+    def active_key(self, device_id: str) -> str | None:
+        r = self.db.execute("SELECT pubkey FROM device_keys WHERE device_id=? AND revoked IS NULL ORDER BY from_seq DESC LIMIT 1",
+                            (device_id,)).fetchone()
+        return r["pubkey"] if r else None
 
     def device(self, device_id: str) -> dict | None:
         r = self.db.execute("SELECT * FROM devices WHERE device_id=?", (device_id,)).fetchone()
@@ -194,7 +239,10 @@ class Ledger:
         if not dev:
             raise LedgerError("unknown device")
         h = sha256_hex(body.encode())
-        if not verify_sig(dev["pubkey"], h, sig):
+        key = self.active_key(device_id)
+        if key is None:
+            raise LedgerError("device key revoked; register a new key")
+        if not verify_sig(key, h, sig):
             raise LedgerError("bad signature")
         with self.lock, self.db:
             seq, prev = self.head(device_id)
@@ -230,7 +278,7 @@ class Ledger:
             h = sha256_hex(r["body"].encode())
             if h != r["hash"]:
                 return ChainReport(device_id, False, n, r["seq"], "record contents changed after signing")
-            if not verify_sig(dev["pubkey"], h, r["sig"]):
+            if not verify_sig(self.key_at(device_id, r["seq"]) or dev["pubkey"], h, r["sig"]):
                 return ChainReport(device_id, False, n, r["seq"], "signature does not match")
             doc = json.loads(r["body"])
             if doc.get("prev") != prev:

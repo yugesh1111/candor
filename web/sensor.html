@@ -79,6 +79,10 @@
       <button id="part" class="big">+1 part</button>
       <button id="say" class="big">हिंदी में सुनें</button>
     </div>
+    <div class="grid g2" style="margin-top:12px">
+      <button id="listen" class="big">Listen like a fitter</button>
+      <button id="insert" class="big">Insert changed</button>
+    </div>
 
     <div class="card" style="margin-top:12px">
       <h3>On the record</h3>
@@ -252,11 +256,13 @@ let win = [], loop, partsN = 0, kwhSum = 0, lastState = "run", hist = [];
 
 function showLive() {
   $("setup").classList.add("hidden"); $("calib").classList.add("hidden"); $("live").classList.remove("hidden");
-  loop = setInterval(tick, WINDOW_S * 1000);
+  loop = setInterval(() => tick(), WINDOW_S * 1000);
 }
 
-async function tick() {
+let lastBands = null;
+var tick = async function () {
   const f = features(), r = score(f);
+  lastBands = f.bands;
   win.push(r);
   // UI
   const h = Math.round(r.health);
@@ -334,6 +340,31 @@ $("say").onclick = async () => {
   speechSynthesis.cancel(); speechSynthesis.speak(u);
 };
 $("dash").href = "/#" + deviceId;
+
+// ---------------------------------------------------------------- listen like a fitter (#29)
+// Sonify what the model hears: one tone per audio band, louder where the machine deviates from its
+// healthy fingerprint. A healthy machine is near-silent; a worn bearing sings in the high register.
+let sonic = null;
+$("listen").onclick = () => {
+  if (sonic) { sonic.ctx.close(); sonic = null; $("listen").textContent = "Listen like a fitter"; return; }
+  const ctx = new AudioContext(), master = ctx.createGain(); master.gain.value = 0.15; master.connect(ctx.destination);
+  const osc = Array.from({ length: NB }, (_, i) => { const o = ctx.createOscillator(), g = ctx.createGain(); o.type = "sine";
+    o.frequency.value = 180 * 2 ** (i / 2.4); g.gain.value = 0; o.connect(g); g.connect(master); o.start(); return g; });
+  sonic = { ctx, osc };
+  $("listen").textContent = "Stop listening";
+};
+const _tick = tick;
+tick = async function () {
+  await _tick();
+  if (sonic && baseline && lastBands) lastBands.forEach((b, i) => {
+    const z = Math.max(0, (b - baseline.mu[5 + i]) / baseline.sd[5 + i]);
+    sonic.osc[i].gain.setTargetAtTime(Math.min(1, z / 6), sonic.ctx.currentTime, 0.1);
+  });
+};
+$("insert").onclick = async () => {
+  const r = await fetch(`/api/devices/${deviceId}/toolchange`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ tool: "carbide insert" }) });
+  $("insert").textContent = r.ok ? "Logged ✓" : "Sign in to log"; setTimeout(() => ($("insert").textContent = "Insert changed"), 2000);
+};
 $("net").className = "pill " + (navigator.onLine ? "ok" : "warn"); $("net").innerHTML = `<span class="dot"></span>${navigator.onLine ? "Online" : "Offline"}`;
 </script>
 </body>

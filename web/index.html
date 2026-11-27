@@ -107,7 +107,10 @@
         <div class="panel">
           <h3>What Candor heard</h3>
           <div id="cf" class="small" style="margin-bottom:14px"></div>
-          <div id="pf" class="small"></div>
+          <div id="pf" class="small" style="margin-bottom:14px"></div>
+          <div id="wear" class="small" style="margin-bottom:14px"></div>
+          <div id="therm" class="small" style="margin-bottom:14px"></div>
+          <div id="drift" class="small"></div>
         </div>
         <div class="panel"><h3>Green-loan readiness</h3><div id="green"></div></div>
         <div class="panel"><h3>Pithampur cluster benchmark</h3><div id="bench"></div></div>
@@ -152,6 +155,11 @@
           <span id="tmsg" class="small"></span>
         </div>
       </div>
+      <div class="panel" style="margin-top:16px">
+        <div class="row between"><h3 style="margin:0">Signing keys</h3><button id="revoke" class="danger own small">Revoke current key (phone lost)</button></div>
+        <p class="small muted" style="margin:8px 0">Old records stay valid under the key that signed them. A revoked key can't add anything new.</p>
+        <div id="keys"></div>
+      </div>
     </section>
 
     <section class="pane hidden own" data-p="decisions">
@@ -159,6 +167,7 @@
         <div class="row between"><h3 style="margin:0">Waiting for your sign-off</h3><span class="small muted">Agents propose. People decide. Every decision is hash-chained.</span></div>
         <div id="actions" style="margin-top:6px"></div>
       </div>
+      <div class="panel" style="margin-top:16px"><h3>Where the agents disagree</h3><div id="conflicts" class="small"></div></div>
       <div class="panel" style="margin-top:16px"><h3>Decision log</h3><div id="decisions" class="small"></div></div>
     </section>
   </main>
@@ -262,6 +271,11 @@ async function loadTab(ch) {
     $("cf").innerHTML = cf.text ? `<div class="label" style="margin-bottom:4px">Hindsight</div>${cf.text}` : `<span class="muted">No fault on record. It sounds like its healthy self.</span>`;
     $("pf").innerHTML = pf.avg_pf ? `<div class="label" style="margin-bottom:4px">Power factor</div><span class="mono">${pf.avg_pf}</span> against the DISCOM floor of ${pf.threshold}. ${pf.penalty_pct ? `That's roughly a ${pf.penalty_pct}% surcharge on energy charges. ${pf.advice}.` : pf.advice + "."}` : `<span class="muted small">Power factor needs a CT-clamp meter (Linux edge box).</span>`;
     $("green").innerHTML = `<div class="readout"><div class="v">${gr.score}<small>/100</small></div></div>` + gr.parts.map((p) => `<div class="small" style="margin-top:10px"><div class="row between"><span>${p.item}</span><span class="mono muted">${p.points}/${p.max}</span></div><div class="meter"><div style="width:${100 * p.points / p.max}%"></div></div></div>`).join("");
+    const [tw, th, dr] = await Promise.all([j(`/api/devices/${sel}/toolwear`), j(`/api/devices/${sel}/thermal`), j(`/api/devices/${sel}/drift`)]);
+    $("wear").innerHTML = `<div class="label" style="margin-bottom:4px">Tool wear</div><span class="mono">${tw.cutting_min}</span> of ${tw.life_min} cutting minutes on the ${tw.tool}. ${tw.worn ? `<b style="color:var(--bad)">Change it now.</b>` : `About ${tw.remaining_min} min left.`} <button class="ghost small" id="tchg" style="padding:1px 6px">Insert changed</button>`;
+    $("tchg").onclick = async () => { await post(`/api/devices/${sel}/toolchange`, { tool: "carbide insert" }); loadTab(); };
+    $("therm").innerHTML = th.now_c ? `<div class="label" style="margin-bottom:4px">Bearing temperature</div><span class="mono">${th.now_c} °C</span>, rising ${th.trend_c_per_hr} °C/hr${th.hours_to_alarm ? `, reaching ${th.alarm_c} °C in about ${th.hours_to_alarm} h` : ""}.` : "";
+    $("drift").innerHTML = dr.drift ? `<div class="label" style="margin-bottom:4px">Baseline</div><span style="color:var(--warn)">${dr.advice}</span>` : "";
     $("bench").innerHTML = be.peers ? `<p class="small muted">Against ${be.peers} anonymised machines in the cluster. Bars show the share of peers this machine beats.</p>` +
       [["Less idle time", be.idle_share_percentile], ["Lower CO₂ per part", be.co2_per_part_percentile], ["Healthier", be.health_percentile]]
         .map(([l, v]) => `<div class="small" style="margin-top:12px"><div class="row between"><span>${l}</span><span class="mono muted">${v ?? "–"}%</span></div><div class="meter"><div style="width:${v ?? 0}%;background:var(--accent)"></div></div></div>`).join("") : `<div class="empty">No peers yet.</div>`;
@@ -284,6 +298,8 @@ async function loadTab(ch) {
     const it = await j(`/api/devices/${sel}/integrity`);
     $("chain").className = "banner " + (ch.ok ? "ok" : "bad");
     $("chain").innerHTML = ch.ok ? `All ${ch.count} records are signed by this machine's key and chained. Nothing has been altered.` : `History was altered at record ${ch.first_bad_seq}: ${ch.reason}. Every agent claim built on it is now flagged.`;
+    const ks = await j(`/api/devices/${sel}/keys`);
+    $("keys").innerHTML = ks.map((k) => `<div class="claim" style="grid-template-columns:92px 1fr"><span class="pill ${k.revoked ? "" : "ok"}">${k.revoked ? "retired" : "active"}</span><div><span class="hash">${k.pubkey}</span><div class="cite">signs records from #${k.from_seq}${k.revoked ? ` · ${k.reason} ${new Date(k.revoked * 1000).toLocaleString()}` : ""}</div></div></div>`).join("");
     $("heatcap").textContent = `${it.records} records · ${it.altered} altered`;
     $("heat").innerHTML = it.cells.map((c) => `<div title="records ${c.from_seq}–${c.to_seq}${c.altered ? " · " + c.altered + " altered" : ""}" style="background:${c.altered ? "var(--bad)" : "var(--ok-soft)"};border:1px solid ${c.altered ? "var(--bad)" : "color-mix(in srgb, var(--ok) 20%, transparent)"}"></div>`).join("");
   }
@@ -295,6 +311,8 @@ async function loadTab(ch) {
       <div><div>${f.fix}</div><div class="cite">net ${inr(f.net_inr)}${f.per ? " a year" : ""} · costs ${inr(f.cost_inr)} · ${f.observations ? f.observations + " observations" : "from idle records"}</div></div>
       ${done.has(f.fix) ? `<span class="pill">decided</span>` : `<div class="row" style="flex-wrap:nowrap"><button class="primary" data-ok="${encodeURIComponent(f.fix)}">Approve</button><button class="ghost" data-no="${encodeURIComponent(f.fix)}">Reject</button></div>`}</div>`).join("") || `<div class="empty">Nothing to decide on this machine.</div>`;
     $("decisions").innerHTML = ap.map((a) => `<div class="claim"><span class="pill ${a.decision === "approved" ? "ok" : ""}">${a.decision}</span><div>${a.action}<div class="cite">${a.approver} · ${new Date(a.ts * 1000).toLocaleString()} · ${a.hash.slice(0, 12)} ← ${a.prev.slice(0, 8)}</div></div></div>`).join("") || `<div class="empty">No decisions yet.</div>`;
+    const cs = await j(`/api/devices/${sel}/conflicts`);
+    $("conflicts").innerHTML = cs.map((x) => `<div style="padding:10px 0;border-bottom:1px solid var(--line-2)"><b>${x.topic}</b>${Object.entries(x).filter(([k]) => !["topic", "cites"].includes(k)).map(([k, v]) => `<div class="row" style="flex-wrap:nowrap;align-items:start;margin-top:6px"><span class="pill" style="min-width:92px;justify-content:center">${k}</span><span>${v}</span></div>`).join("")}<div class="cite">cites ${x.cites.map((h) => h.slice(0, 10)).join(" · ")}</div></div>`).join("") || `<div class="empty">The agents agree on this machine.</div>`;
     const decide = async (fix, decision) => { await post(`/api/devices/${sel}/approvals`, { action: decodeURIComponent(fix), decision, detail: { machine: sel } }); loadTab(); };
     document.querySelectorAll("[data-ok]").forEach((b) => (b.onclick = () => decide(b.dataset.ok, "approved")));
     document.querySelectorAll("[data-no]").forEach((b) => (b.onclick = () => decide(b.dataset.no, "rejected")));
@@ -321,6 +339,7 @@ $("seal").onclick = async () => {
   $("capsule").innerHTML = `<span class="pill ok"><span class="dot"></span>Sealed</span><div class="hash" style="margin-top:6px">${c.sha256}</div><div class="muted" style="margin-top:4px">Signed by the Candor auditor key.</div>`;
 };
 $("tamper").onclick = async () => { const r = await post(`/api/demo/tamper/${sel}`); $("tmsg").innerHTML = r.tampered ? `<span style="color:var(--bad)">Energy in record ${r.tampered.seq} halved (${r.tampered.old} → ${r.tampered.new} kWh).</span>` : ""; refresh(); };
+$("revoke").onclick = async () => { if (!confirm("Revoke this machine's signing key? It won't be able to record until a new phone is registered.")) return; await post(`/api/devices/${sel}/revoke`); loadTab(); };
 $("restore").onclick = async () => { await post(`/api/demo/restore/${sel}`); $("tmsg").innerHTML = ""; refresh(); };
 $("issue").onclick = async () => {
   $("cert").innerHTML = `<span class="muted">Generating the zero-knowledge proof…</span>`;
@@ -328,7 +347,8 @@ $("issue").onclick = async () => {
     const c = await post(`/api/devices/${sel}/certificate`, { threshold_kg_per_part: +$("thr").value });
     const url = `${location.origin}/verify/${c.id}`;
     $("cert").innerHTML = `<div class="row" style="align-items:start;flex-wrap:nowrap;gap:16px"><div id="qr"></div><div><span class="pill ok"><span class="dot"></span>Proof generated</span>
-      <p style="margin:8px 0">${c.claim}.</p><a href="${url}" target="_blank" class="mono small">${url.replace(/^https?:\/\//, "")}</a></div></div>`;
+      <p style="margin:8px 0">${c.claim}.</p><a href="${url}" target="_blank" class="mono small">${url.replace(/^https?:\/\//, "")}</a>
+      <div style="margin-top:8px"><a href="/api/certificates/${c.id}/vc" target="_blank" class="small">W3C Verifiable Credential (JSON) →</a></div></div></div>`;
     try { const q = qrcode(0, "M"); q.addData(url); q.make(); $("qr").innerHTML = q.createSvgTag({ cellSize: 4, margin: 1, scalable: true }); } catch {}
   } catch (e) { $("cert").innerHTML = `<span class="pill bad">Refused</span><p class="small" style="margin-top:8px">${e.message}</p>`; }
 };

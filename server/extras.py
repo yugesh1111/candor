@@ -170,7 +170,7 @@ def heatmap(ledger, device_id: str, buckets: int = 60) -> dict:
     prev = None
     for r in rows:
         h = sha256_hex(r["body"].encode())
-        ok = h == r["hash"] and verify_sig(dev["pubkey"], h, r["sig"])
+        ok = h == r["hash"] and verify_sig(ledger.key_at(device_id, r["seq"]) or dev["pubkey"], h, r["sig"])
         if ok and prev is not None:
             ok = json.loads(r["body"]).get("prev") == prev
         bad.append(not ok)

@@ -171,3 +171,43 @@ def test_second_wave_features(c):
     login(c, "operator")
     assert c.get("/api/devices/press-02/border").status_code == 403
     assert c.post("/api/devices/cnc-07/approvals", json={"action": "x"}).status_code == 403
+
+
+def test_wave3(c):
+    import base64, hashlib, json as js
+    from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
+    from server import wave3
+    login(c, "owner")
+    # 27: VC with a verifiable eddsa-jcs-2022 proof
+    cert = c.post("/api/devices/press-02/certificate", json={"threshold_kg_per_part": 0.5}).json()
+    vc = c.get(f"/api/certificates/{cert['id']}/vc").json()
+    assert "VerifiableCredential" in vc["type"] and vc["proof"]["cryptosuite"] == "eddsa-jcs-2022"
+    proof = dict(vc.pop("proof")); pv = proof.pop("proofValue")[1:]
+    msg = hashlib.sha256(wave3.jcs(proof).encode()).digest() + hashlib.sha256(wave3.jcs(vc).encode()).digest()
+    pub = c.get("/api/issuer").json()["pubkey"]
+    Ed25519PublicKey.from_public_bytes(base64.b64decode(pub)).verify(base64.urlsafe_b64decode(pv + "=" * (-len(pv) % 4)), msg)
+    # 43, 44, 12, 14, 79, 66
+    assert "drift" in c.get("/api/devices/vmc-03/drift").json()
+    assert c.get("/api/devices/cnc-07/conflicts").json()
+    th = c.get("/api/devices/press-02/thermal").json()
+    assert th["trend_c_per_hr"] > 0 and th["now_c"] > 41
+    w0 = c.get("/api/devices/cnc-07/toolwear").json()
+    assert w0["cutting_min"] > 0
+    c.post("/api/devices/cnc-07/toolchange", json={"tool": "CNMG insert"})
+    assert c.get("/api/devices/cnc-07/toolwear").json()["cutting_min"] == 0
+    assert c.get("/api/spec").json()["required"]
+    assert any(a.get("safety") for a in c.get("/api/alerts").json())
+    # 25: rotation keeps history valid, old key rejected, new key accepted; revocation blocks everything
+    s_old = Signer("rot-01")
+    c.post("/api/devices", json={"device_id": "rot-01", "pubkey": s_old.pubkey, "machine": "Rotation test"})
+    for _ in range(3):
+        assert c.post("/api/records", json=s_old.sign({"health": 90, "state": "run", "kwh": 0.01, "parts": 0})).status_code == 200
+    s_new = Signer("rot-01", seq=s_old.seq, prev=s_old.prev)
+    r = c.post("/api/devices/rot-01/rotate", json={"pubkey": s_new.pubkey}).json()
+    assert r["from_seq"] == 4
+    assert c.post("/api/records", json=Signer("rot-01", key=s_old.key, seq=s_old.seq, prev=s_old.prev).sign({"health": 1})).status_code == 400
+    assert c.post("/api/records", json=s_new.sign({"health": 88, "state": "run", "kwh": 0.01, "parts": 0})).status_code == 200
+    assert c.get("/api/devices/rot-01/chain").json()["ok"]
+    assert len(c.get("/api/devices/rot-01/keys").json()) == 2
+    c.post("/api/devices/rot-01/revoke")
+    assert c.post("/api/records", json=s_new.sign({"health": 87})).status_code == 400
