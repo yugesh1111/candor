@@ -83,6 +83,8 @@
       <button id="listen" class="big">Listen like a fitter</button>
       <button id="insert" class="big">Insert changed</button>
     </div>
+    <button id="vnote" class="big" style="width:100%;margin-top:12px">Speak a note (हिंदी)</button>
+    <p id="vtext" class="small muted" style="margin:6px 0 0"></p>
 
     <div class="card" style="margin-top:12px">
       <h3>On the record</h3>
@@ -118,6 +120,8 @@ let deviceId = localStorage.getItem("candor.device") || ("phone-" + Math.random(
 $("devid").value = deviceId;
 for (const k of ["machine", "rated", "idle"]) { const v = localStorage.getItem("candor." + k); if (v) $(k).value = v; }
 
+let pendingNote = null, OP = null;
+fetch("/api/me").then((r) => r.ok && r.json()).then((u) => { if (u) OP = u.email; });
 let key, seq = 0, prev = "0".repeat(64), forceOffline = false, cfg;
 
 async function register() {
@@ -299,6 +303,8 @@ async function emit() {
   kwhSum += kwh;
   const m = { health: +(w.reduce((a, x) => a + x.health, 0) / n).toFixed(1), score: +Math.max(...w.map((x) => x.s)).toFixed(2),
     state, fault: faults.length >= n / 2 ? mode(faults) : "none", rms: 0, kw, kwh: +kwh.toFixed(6), parts: partsN, src: "estimated" };
+  if (OP) m.op = OP;
+  if (pendingNote) { m.note = pendingNote; pendingNote = null; $("vtext").textContent = "Note signed into the record ✓"; }
   partsN = 0;
   seq += 1;
   const rec = await makeRecord(key, deviceId, seq, prev, m);
@@ -360,6 +366,16 @@ tick = async function () {
     const z = Math.max(0, (b - baseline.mu[5 + i]) / baseline.sd[5 + i]);
     sonic.osc[i].gain.setTargetAtTime(Math.min(1, z / 6), sonic.ctx.currentTime, 0.1);
   });
+};
+// ---------------------------------------------------------------- voice log (#61): spoken note → signed record
+$("vnote").onclick = () => {
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!SR) { const t = prompt("Speech recognition isn't available here. Type the note:"); if (t) { pendingNote = t; $("vtext").textContent = "Will be signed into the next record…"; } return; }
+  const r = new SR(); r.lang = "hi-IN"; r.interimResults = false;
+  $("vtext").textContent = "Listening…";
+  r.onresult = (e) => { pendingNote = e.results[0][0].transcript; $("vtext").textContent = `“${pendingNote}”: will be signed into the next record…`; };
+  r.onerror = () => ($("vtext").textContent = "Didn't catch that. Try again.");
+  r.start();
 };
 $("insert").onclick = async () => {
   const r = await fetch(`/api/devices/${deviceId}/toolchange`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ tool: "carbide insert" }) });

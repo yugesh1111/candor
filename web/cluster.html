@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pithampur Cluster · Candor</title>
+<link rel="stylesheet" href="/static/candor.css">
+<link rel="icon" href="/static/icon.svg">
+<style>
+  .bar { height: 8px; background: var(--line); border-radius: 4px; overflow: hidden; }
+  .bar > div { height: 100%; background: var(--ink-2); }
+  .you > div { background: var(--accent); }
+  .units td { vertical-align: middle; }
+</style>
+</head>
+<body>
+<header class="top"><div class="wrap">
+  <a href="/" class="brand">Candor<i>.</i></a><span class="crumb">Pithampur industrial cluster</span>
+  <nav class="links"><a href="/">Floor</a><a href="/cluster" class="on">Cluster</a><a href="/settings">Factory</a></nav>
+</div></header>
+<div class="wrap" style="margin:28px auto 80px">
+  <h1 style="font-size:26px">The cluster, without anyone's secrets</h1>
+  <p class="muted" style="max-width:760px">Aggregates across every factory on Candor in the cluster. Other units stay anonymous, and only totals and model statistics are shared. Built for the industrial-area authority and the state pollution board, and useful for every owner.</p>
+
+  <div class="panel" style="margin-top:20px">
+    <div class="row between"><h3 style="margin:0">Carbon map</h3><span id="tot" class="small muted"></span></div>
+    <table class="units" style="margin-top:10px"><thead><tr><th>Unit</th><th>Machines</th><th>kg CO₂e per part</th><th style="width:34%"></th><th>Idle</th><th>Health</th></tr></thead><tbody id="units"></tbody></table>
+    <p class="small muted" id="cnote" style="margin:10px 0 0"></p>
+  </div>
+
+  <div class="grid g2" style="margin-top:16px">
+    <div class="panel"><h3>Shared spare-parts pool</h3><div id="pool" class="small"></div></div>
+    <div class="panel own"><div class="row between"><h3 style="margin:0">Grid stress &amp; demand response</h3><span id="gsrc" class="small muted"></span></div><div id="grid" class="small" style="margin-top:10px"></div></div>
+    <div class="panel" style="grid-column:1/-1"><div class="row between"><h3 style="margin:0">Federated fault model</h3><button id="fl">Run a learning round</button></div>
+      <p class="small muted" style="margin:8px 0">Each factory computes its update from its own records. Only per-class sums and counts leave, and those are averaged into one model everyone benefits from.</p>
+      <div id="flout" class="small"></div></div>
+  </div>
+</div>
+<script type="module">
+const $ = (id) => document.getElementById(id);
+const j = (u, o) => fetch(u, o).then(async (r) => { if (r.status === 401) { location.href = "/login?next=/cluster"; throw 0; } const d = await r.json(); if (!r.ok) throw new Error(d.detail || r.status); return d; });
+const inr = (x) => "₹" + Math.round(x).toLocaleString("en-IN");
+const me = await j("/api/me");
+if (me.role !== "owner") document.querySelectorAll(".own").forEach((e) => e.classList.add("hidden"));
+const cl = await j("/api/cluster");
+const max = Math.max(...cl.units.map((u) => u.co2_per_part_kg || 0), 0.001);
+$("tot").textContent = `${cl.total_co2_kg} kg CO₂e across ${cl.units.length} units`;
+$("units").innerHTML = cl.units.map((u) => `<tr><td>${u.you ? `<b>${u.unit}</b> <span class="pill acc">you</span>` : u.unit}</td><td class="mono">${u.machines}</td><td class="mono">${u.co2_per_part_kg ?? "–"}</td>
+  <td><div class="bar ${u.you ? "you" : ""}"><div style="width:${100 * (u.co2_per_part_kg || 0) / max}%"></div></div></td><td class="mono">${Math.round(u.idle_share * 100)}%</td><td class="mono">${u.avg_health}</td></tr>`).join("");
+$("cnote").textContent = cl.note;
+const pool = await j("/api/cluster/parts");
+$("pool").innerHTML = pool.items.map((i) => `<div style="padding:8px 0;border-bottom:1px solid var(--line-2)"><b>${i.fix}</b><div>${i.machines} machine${i.machines > 1 ? "s" : ""} across the cluster need it within a week.</div>
+  <div class="cite">alone ${inr(i.solo_inr)} · pooled ${inr(i.pooled_inr)} · saves ${inr(i.saving_inr)}</div></div>`).join("") + `<p class="muted" style="margin-top:8px">${pool.note}</p>`;
+if (me.role === "owner") {
+  const g = await j("/api/grid");
+  $("gsrc").textContent = g.source;
+  const hi = g.stress >= 0.6;
+  $("grid").innerHTML = `<div class="readouts" style="grid-template-columns:repeat(2,1fr)"><div class="readout"><div class="v" style="color:${hi ? "var(--bad)" : ""}">${Math.round(g.stress * 100)}<small>%</small></div><div class="l">grid stress now</div></div>
+    <div class="readout"><div class="v">${g.sheddable_kw}<small>kW</small></div><div class="l">you can shed without stopping production</div></div></div>
+    <p style="margin-top:12px">${hi ? "The grid is stressed. Shedding now earns demand-response credit and avoids peak tariffs." : "The grid is comfortable. Nothing to do."} Idle machines: ${g.idle_kw} kW · deferrable heavy loads: ${g.deferrable_kw} kW.</p>
+    <button id="commit" class="${hi ? "primary" : ""}">Commit ${g.sheddable_kw} kW for ${g.window}</button> <span id="cmsg" class="small"></span>`;
+  $("commit").onclick = async () => { const r = await j("/api/grid/commit", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ kw: g.sheddable_kw, window: g.window }) }); $("cmsg").textContent = `Committed ${r.committed_kw} kW.`; };
+}
+$("fl").onclick = async () => {
+  const m = await j("/api/fl/round", { method: "POST" });
+  $("flout").innerHTML = `<p>${m.factories} factories took part (${m.participants} machines). Global centroids:</p><table><thead><tr><th>Class</th><th>Samples</th>${m.features.map((f) => `<th>${f}</th>`).join("")}</tr></thead><tbody>` +
+    Object.entries(m.classes).map(([c, v]) => `<tr><td>${c}</td><td class="mono">${v.n}</td>${m.features.map((f) => `<td class="mono">${v.centroid[f]}</td>`).join("")}</tr>`).join("") + `</tbody></table>`;
+};
+</script>
+</body>
+</html>

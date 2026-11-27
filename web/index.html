@@ -44,7 +44,7 @@
   <a href="/" class="brand">Candor<i>.</i></a>
   <span id="fac" class="crumb"></span>
   <nav class="links">
-    <a href="/" class="on">Floor</a><a href="/sensor">Phone sensor</a><a href="/watch">Watch</a><a href="/tags">Tags</a>
+    <a href="/" class="on">Floor</a><a href="/sensor">Phone sensor</a><a href="/watch">Watch</a><a href="/tags">Tags</a><a href="/cluster">Cluster</a>
     <a href="/settings" id="navset">Factory</a><a href="#" id="out">Sign out</a>
   </nav>
 </div></header>
@@ -72,7 +72,7 @@
   <main>
     <div class="head">
       <div><div id="mkind" class="label" style="margin-bottom:6px"></div><h1 id="mname">–</h1><div id="mmeta" class="small muted" style="margin-top:4px"></div></div>
-      <div class="row"><button id="speak" class="ghost">हिंदी ब्रीफ़िंग</button><a id="passlink" class="btn" href="#">Machine passport</a></div>
+      <div class="row"><select id="lang" style="width:auto;padding:6px 8px"><option value="hi">हिंदी</option><option value="mr">मराठी</option><option value="malwi">मालवी</option></select><button id="speak" class="ghost">Spoken briefing</button><a id="passlink" class="btn" href="#">Machine passport</a></div>
     </div>
 
     <div class="readouts">
@@ -111,7 +111,8 @@
           <div id="pf" class="small" style="margin-bottom:14px"></div>
           <div id="wear" class="small" style="margin-bottom:14px"></div>
           <div id="therm" class="small" style="margin-bottom:14px"></div>
-          <div id="drift" class="small"></div>
+          <div id="drift" class="small" style="margin-bottom:14px"></div>
+          <div id="vnotes" class="small"></div>
         </div>
         <div class="panel"><h3>Green-loan readiness</h3><div id="green"></div></div>
         <div class="panel"><h3>Pithampur cluster benchmark</h3><div id="bench"></div></div>
@@ -188,6 +189,9 @@
 
     <section class="pane hidden own" data-p="decisions">
       <div class="panel">
+        <div class="row between" style="margin-bottom:10px"><h3 style="margin:0">Book a fitter</h3><button id="book" class="small">Book for the top fault</button></div>
+        <div id="jobs" class="small" style="margin-bottom:16px"></div>
+        <div class="hr"></div>
         <div class="row between"><h3 style="margin:0">Waiting for your sign-off</h3><span class="small muted">Agents propose. People decide. Every decision is hash-chained.</span></div>
         <div id="actions" style="margin-top:6px"></div>
       </div>
@@ -300,6 +304,8 @@ async function loadTab(ch) {
     $("tchg").onclick = async () => { await post(`/api/devices/${sel}/toolchange`, { tool: "carbide insert" }); loadTab(); };
     $("therm").innerHTML = th.now_c ? `<div class="label" style="margin-bottom:4px">Bearing temperature</div><span class="mono">${th.now_c} °C</span>, rising ${th.trend_c_per_hr} °C/hr${th.hours_to_alarm ? `, reaching ${th.alarm_c} °C in about ${th.hours_to_alarm} h` : ""}.` : "";
     $("drift").innerHTML = dr.drift ? `<div class="label" style="margin-bottom:4px">Baseline</div><span style="color:var(--warn)">${dr.advice}</span>` : "";
+    const vn = await j(`/api/devices/${sel}/notes`);
+    $("vnotes").innerHTML = vn.length ? `<div class="label" style="margin-bottom:4px">Operator voice notes</div>` + vn.slice(0, 3).map((n) => `<div style="margin-bottom:6px">“${n.note}”<div class="cite">${n.op || ""} · ${new Date(n.ts * 1000).toLocaleTimeString()} · signed record #${n.seq}</div></div>`).join("") : "";
     $("bench").innerHTML = be.peers ? `<p class="small muted">Against ${be.peers} anonymised machines in the cluster. Bars show the share of peers this machine beats.</p>` +
       [["Less idle time", be.idle_share_percentile], ["Lower CO₂ per part", be.co2_per_part_percentile], ["Healthier", be.health_percentile]]
         .map(([l, v]) => `<div class="small" style="margin-top:12px"><div class="row between"><span>${l}</span><span class="mono muted">${v ?? "–"}%</span></div><div class="meter"><div style="width:${v ?? 0}%;background:var(--accent)"></div></div></div>`).join("") : `<div class="empty">No peers yet.</div>`;
@@ -351,6 +357,9 @@ async function loadTab(ch) {
       <div><div>${f.fix}</div><div class="cite">net ${inr(f.net_inr)}${f.per ? " a year" : ""} · costs ${inr(f.cost_inr)} · ${f.observations ? f.observations + " observations" : "from idle records"}</div></div>
       ${done.has(f.fix) ? `<span class="pill">decided</span>` : `<div class="row" style="flex-wrap:nowrap"><button class="primary" data-ok="${encodeURIComponent(f.fix)}">Approve</button><button class="ghost" data-no="${encodeURIComponent(f.fix)}">Reject</button></div>`}</div>`).join("") || `<div class="empty">Nothing to decide on this machine.</div>`;
     $("decisions").innerHTML = ap.map((a) => `<div class="claim"><span class="pill ${a.decision === "approved" ? "ok" : ""}">${a.decision}</span><div>${a.action}<div class="cite">${a.approver} · ${new Date(a.ts * 1000).toLocaleString()} · ${a.hash.slice(0, 12)} ← ${a.prev.slice(0, 8)}</div></div></div>`).join("") || `<div class="empty">No decisions yet.</div>`;
+    const jb = await j(`/api/devices/${sel}/jobs`);
+    $("jobs").innerHTML = jb.map((x) => `<div class="row between" style="padding:6px 0;border-bottom:1px solid var(--line-2);flex-wrap:nowrap"><div>${x.fitter}<div class="cite">${x.fault} · health ${x.health_before}${x.health_after ? " → " + x.health_after : ""}${x.close_hash ? " · closed " + x.close_hash.slice(0, 10) : ""}</div></div>${x.status === "done" ? `<span class="pill ok">done</span>` : `<button class="small" data-done="${x.id}">Mark done</button>`}</div>`).join("") || `<div class="empty">No fitter booked.</div>`;
+    document.querySelectorAll("[data-done]").forEach((b) => (b.onclick = async () => { await post(`/api/jobs/${b.dataset.done}/complete`, { notes: "completed on site" }); loadTab(); }));
     const cs = await j(`/api/devices/${sel}/conflicts`);
     $("conflicts").innerHTML = cs.map((x) => `<div style="padding:10px 0;border-bottom:1px solid var(--line-2)"><b>${x.topic}</b>${Object.entries(x).filter(([k]) => !["topic", "cites"].includes(k)).map(([k, v]) => `<div class="row" style="flex-wrap:nowrap;align-items:start;margin-top:6px"><span class="pill" style="min-width:92px;justify-content:center">${k}</span><span>${v}</span></div>`).join("")}<div class="cite">cites ${x.cites.map((h) => h.slice(0, 10)).join(" · ")}</div></div>`).join("") || `<div class="empty">The agents agree on this machine.</div>`;
     const decide = async (fix, decision) => { await post(`/api/devices/${sel}/approvals`, { action: decodeURIComponent(fix), decision, detail: { machine: sel } }); loadTab(); };
@@ -402,10 +411,16 @@ $("issue").onclick = async () => {
     try { const q = qrcode(0, "M"); q.addData(url); q.make(); $("qr").innerHTML = q.createSvgTag({ cellSize: 4, margin: 1, scalable: true }); } catch {}
   } catch (e) { $("cert").innerHTML = `<span class="pill bad">Refused</span><p class="small" style="margin-top:8px">${e.message}</p>`; }
 };
+$("book").onclick = async () => {
+  const s = await j(`/api/devices/${sel}/summary`); const f = s.facts?.faults?.value || {};
+  const top = Object.keys(f).sort((a, b) => f[b] - f[a])[0];
+  if (!top) return alert("No fault on this machine.");
+  await post(`/api/devices/${sel}/jobs`, { fault: top }); loadTab();
+};
 $("speak").onclick = async () => {
-  const b = await j(`/api/devices/${sel}/briefing`);
-  const u = new SpeechSynthesisUtterance(b.text); u.lang = "hi-IN";
-  const v = speechSynthesis.getVoices().find((v) => v.lang.startsWith("hi")); if (v) u.voice = v;
+  const b = await j(`/api/devices/${sel}/briefing/${$("lang").value}`);
+  const u = new SpeechSynthesisUtterance(b.text); u.lang = b.voice || "hi-IN";
+  const v = speechSynthesis.getVoices().find((v) => v.lang === u.lang) || speechSynthesis.getVoices().find((v) => v.lang.startsWith("hi")); if (v) u.voice = v;
   speechSynthesis.cancel(); speechSynthesis.speak(u);
 };
 $("out").onclick = async (e) => { e.preventDefault(); await fetch("/api/auth/logout", { method: "POST" }); location.href = "/login"; };

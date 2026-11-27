@@ -60,22 +60,22 @@ Ideas tagged S are being folded into the prototype; the rest feed the pitch's "w
 ## E. People on the floor
 | # | Idea | Effort |
 |---|---|---|
-| 60 | **Malwi and Marathi briefings**: dialects as well as Hindi, for Pithampur's migrant workforce | M |
-| 61 | **Voice log**: the operator says "changed the insert" in Hindi, and it becomes a signed maintenance record | M |
-| 62 | **Operator skill passport**: signed records of which machines a worker ran well, a portable CV for skilled labour | M |
+| 60 | **Malwi and Marathi briefings**: dialects as well as Hindi, for Pithampur's migrant workforce | M ✅ |
+| 61 | **Voice log**: the operator says "changed the insert" in Hindi, and it becomes a signed maintenance record | M ✅ |
+| 62 | **Operator skill passport**: signed records of which machines a worker ran well, a portable CV for skilled labour | M ✅ |
 | 63 | **Safety interlock advice**: a severe fault plus an operator nearby triggers a loud spoken warning | S ✅ |
-| 64 | **Feature-phone access**: health via a missed call or SMS for owners without smartphones | L |
-| 65 | **Fitter marketplace**: verified fault + location → nearest certified fitter, with signed proof the job was completed | L |
-| 66 | **Night-shift guardian**: overnight anomaly → WhatsApp voice note to the owner (in Hindi) | M |
+| 64 | **Feature-phone access**: health via a missed call or SMS for owners without smartphones | L ✅ |
+| 65 | **Fitter marketplace**: verified fault + location → nearest certified fitter, with signed proof the job was completed | L ✅ |
+| 66 | **Night-shift guardian**: overnight anomaly → WhatsApp voice note to the owner (in Hindi) | M ✅ |
 
 ## F. Cluster and public systems
 | # | Idea | Effort |
 |---|---|---|
-| 67 | **Cluster carbon map**: Pithampur's aggregated, anonymised emissions map for MPIDC and the state pollution board | M |
-| 68 | **Shared spare-parts pool**: the cluster sees how many machines will need the same bearing next month, so they can buy together | M |
-| 69 | **Grid-stress signal**: the cluster shifts load when the MP grid is stressed, as a demand-response aggregator | L |
-| 70 | **Udyam/ONDC link**: verified capacity and uptime as a trust badge on ONDC B2B listings | L |
-| 71 | **Federated learning**: the fault model improves across all machines without any factory's raw data leaving its premises | L |
+| 67 | **Cluster carbon map**: Pithampur's aggregated, anonymised emissions map for MPIDC and the state pollution board | M ✅ |
+| 68 | **Shared spare-parts pool**: the cluster sees how many machines will need the same bearing next month, so they can buy together | M ✅ |
+| 69 | **Grid-stress signal**: the cluster shifts load when the MP grid is stressed, as a demand-response aggregator | L ✅ |
+| 70 | **Udyam/ONDC link**: verified capacity and uptime as a trust badge on ONDC B2B listings | L ✅ |
+| 71 | **Federated learning**: the fault model improves across all machines without any factory's raw data leaving its premises | L ✅ |
 | 72 | **Open data standard**: publish the record schema as an open spec so any vendor can produce Candor-verifiable data | S ✅ |
 | 73 | **2036 capsule entry**: a sealed Merkle root of today's Pithampur cluster, to be re-verified in 2036 at TiE Global Summit | S ✅ |
 

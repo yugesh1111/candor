@@ -235,3 +235,40 @@ def test_wave4_money(c):
     b = c.post("/api/devices/vmc-03/certificate", json={"threshold_kg_per_part": 0.4}).json()
     r = c.post("/api/rollup", json={"own_certificate": a["id"], "upstream_certificates": [b["id"]]}).json()
     assert r["total_kg_per_part"] == 0.9
+
+
+def test_wave5_people_cluster(c):
+    login(c, "owner")
+    assert "शंभर" in c.get("/api/devices/cnc-07/briefing/mr").json()["text"]
+    assert c.get("/api/devices/cnc-07/briefing/malwi").json()["voice"] == "hi-IN"
+    notes = c.get("/api/devices/cnc-07/notes").json()
+    assert notes and "बेयरिंग" in notes[0]["note"]
+    sp = c.get("/api/operators/operator@demo.candor/passport").json()
+    assert sp["verified_run_hours"] > 0 and sp["machines"]
+    # SMS from the registered number
+    r = c.post("/api/sms/inbound", data={"From": "+919800000001", "Body": "STATUS lathe 07"})
+    assert "CNC Lathe 07" in r.text and "/100" in r.text
+    assert "not registered" in c.post("/api/sms/inbound", data={"From": "+911111", "Body": "STATUS"}).text
+    assert "<Response>" in c.post("/api/sms/inbound?twiml=1", data={"From": "+919800000001", "Body": "STATUS"}).text
+    # night guardian (forced) → outbox, deduplicated on rerun
+    g = c.post("/api/guardian/run").json()
+    assert g and g[0]["status"] in ("simulated", "sent")
+    assert all(x["status"] == "deduplicated" for x in c.post("/api/guardian/run").json())
+    assert c.get("/api/outbox").json()
+    # fitter job lifecycle, closure hash-chained into decisions
+    j = c.post("/api/devices/cnc-07/jobs", json={"fault": "bearing"}).json()
+    done = c.post(f"/api/jobs/{j['id']}/complete", json={"notes": "replaced bearings"}).json()
+    assert done["status"] == "done" and len(done["close_hash"]) == 64
+    cl = c.get("/api/cluster").json()
+    assert len(cl["units"]) >= 3 and any(u["you"] for u in cl["units"])
+    assert "items" in c.get("/api/cluster/parts").json()
+    gr = c.get("/api/grid").json()
+    assert 0 < gr["stress"] <= 1 and "sheddable_kw" in gr
+    assert c.post("/api/grid/commit", json={"kw": 5}).json()["committed_kw"] == 5
+    b = c.get("/api/factories/pfw/badge.json").json()
+    assert b["doc"]["ledger_intact"] and b["sig"]
+    assert c.get("/api/factories/pfw/badge.svg").text.startswith("<svg")
+    fl = c.post("/api/fl/round").json()
+    assert fl["factories"] >= 3 and "bearing" in fl["classes"]
+    login(c, "operator")
+    assert c.get("/api/operators/sunita@demo.candor/passport").status_code == 403

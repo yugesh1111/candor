@@ -23,7 +23,7 @@ const OUT = process.argv[2] || null;
   await p.click("[data-t=decisions]"); await p.waitForTimeout(800);
   const ok = p.locator("[data-ok]").first(); if (await ok.count()) { await ok.click(); await p.waitForTimeout(800); }
   await p.click("#seal"); await p.waitForTimeout(800);
-  for (const u of ["/settings", "/tags", "/watch", "/passport/cnc-07", certUrl.replace(/^https?:\/\/[^/]+/, "")]) {
+  for (const u of ["/cluster", "/settings", "/tags", "/watch", "/passport/cnc-07", certUrl.replace(/^https?:\/\/[^/]+/, "")]) {
     const q = await ctx.newPage(); watch(q, u); await q.goto(B + u); await q.waitForTimeout(u.startsWith("/verify") ? 5000 : 2500);
     if (u.startsWith("/verify")) { const bad = await q.locator(".check.bad").count(); if (bad) errs.push(`verify: ${bad} failed checks`); }
     await shot(q, u.split("/")[1] || "x"); await q.close();

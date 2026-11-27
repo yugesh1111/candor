@@ -18,7 +18,7 @@ from fastapi.responses import FileResponse, JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
-from . import agents, analytics, auth as authmod, extras, wave3, wave4, zk
+from . import agents, analytics, auth as authmod, extras, wave3, wave4, wave5, zk
 from .ledger import Ledger, LedgerError
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -31,6 +31,7 @@ ledger = Ledger(str(DATA / "candor.db"))
 auth = authmod.Auth(ledger, DATA)
 extras.init(ledger)
 wave3.init(ledger)
+wave5.init(ledger)
 DEMO_FACTORY = "pfw"
 _tamper_backup: dict[str, tuple[str, str]] = {}
 
@@ -53,6 +54,8 @@ async def _anchor_loop():
     while True:
         await asyncio.sleep(ANCHOR_EVERY_S)
         try:
+            for fid in {d["meta"].get("factory") for d in ledger.devices()}:
+                await asyncio.to_thread(wave5.guardian, ledger, fid, _alerts_for({fid}))
             a = ledger.anchor()
             if a and os.environ.get("CANDOR_OTS", "1") == "1":
                 await asyncio.to_thread(extras.ots_stamp, ledger, a)
@@ -82,6 +85,13 @@ async def _ledger_err(_, e: LedgerError):
 def _seed_accounts():
     """Demo factory and one demo account per role, so judges can try every view without Google."""
     auth.create_factory("Pithampur Forge Works", "Pithampur, Indore", DEMO_FACTORY)
+    auth.create_factory("Dewas Castings", "Dewas", "u2")
+    auth.create_factory("Sanwer Auto Components", "Sanwer, Indore", "u3")
+    if not auth.user("sunita@demo.candor"):
+        auth.upsert("sunita@demo.candor", "Sunita (demo operator, shift B)", "", "demo")
+        auth.set_role("sunita@demo.candor", "operator", DEMO_FACTORY)
+    if not wave5.phones(ledger, DEMO_FACTORY):
+        wave5.add_phone(ledger, DEMO_FACTORY, "+919800000001", "Owner (demo number)")
     for email, name, role in [("owner@demo.candor", "Demo Owner", "owner"), ("operator@demo.candor", "Demo Operator", "operator"),
                               ("bank@demo.candor", "Demo Bank (green-loan desk)", "bank")]:
         if not auth.user(email):
@@ -106,7 +116,7 @@ def _access(request: Request, device_id: str, *roles: str) -> dict:
 
 
 # ---------------------------------------------------------------- pages
-PAGES = {"/": "index.html", "/sensor": "sensor.html", "/watch": "watch.html", "/login": "login.html", "/bank": "bank.html", "/settings": "settings.html", "/tags": "tags.html"}
+PAGES = {"/": "index.html", "/sensor": "sensor.html", "/watch": "watch.html", "/login": "login.html", "/bank": "bank.html", "/settings": "settings.html", "/tags": "tags.html", "/cluster": "cluster.html"}
 for route, page in PAGES.items():
     app.add_api_route(route, (lambda p=page: FileResponse(WEB / p)), methods=["GET"], include_in_schema=False)
 
@@ -314,8 +324,12 @@ def passport(device_id: str):
 def alerts(request: Request, since: float = 0):
     """Feed for the watch (#19). Severity drives the haptic pattern."""
     u = auth.require(request)
-    mine = set(_factories_for(u))
+    return [a for a in _alerts_for(set(_factories_for(u))) if a["ts"] > since]
+
+
+def _alerts_for(mine: set) -> list[dict]:
     out = []
+    since = 0
     for d in ledger.devices():
         if d["meta"].get("factory") not in mine:
             continue
@@ -632,6 +646,181 @@ def rollup(r: Rollup, request: Request):
         p = json.loads(c["payload"])
         return {"certificate": cid, "machine": p["machine"], "kg_per_part": p["threshold_kg_per_part"], "verify": f"/verify/{cid}"}
     return wave4.rollup(bound(r.own_certificate), [bound(x) for x in r.upstream_certificates])
+
+
+# ---------------------------------------------------------------- fifth wave: people & cluster
+def _factory_summaries(fid: str) -> list[dict]:
+    return [_summary(d["device_id"]) for d in ledger.devices() if d["meta"].get("factory") == fid]
+
+
+@app.get("/api/devices/{device_id}/briefing/{lang}")
+def briefing_lang(device_id: str, lang: str, request: Request):
+    _access(request, device_id)
+    if lang == "hi":
+        return {"lang": "hi-IN", "voice": "hi-IN", "text": agents.hindi_briefing(_summary(device_id))}
+    if lang not in ("mr", "malwi"):
+        raise HTTPException(404, "languages: hi, mr, malwi")
+    return wave5.briefing(_summary(device_id), lang)
+
+
+@app.get("/api/devices/{device_id}/notes")
+def notes(device_id: str, request: Request):
+    _access(request, device_id)
+    return wave5.notes(ledger.records(device_id, limit=5000))
+
+
+@app.get("/api/operators/{email}/passport")
+def op_passport(email: str, request: Request):
+    u = auth.require(request)
+    fid = u["factory_id"] if u["role"] != "bank" else None
+    if not fid or (u["role"] == "operator" and u["email"] != email):
+        raise HTTPException(403, "owners see their team; operators see their own")
+    devs = [d for d in ledger.devices() if d["meta"].get("factory") == fid]
+    return wave5.skill_passport(ledger, devs, email)
+
+
+@app.get("/api/operators")
+def operators(request: Request):
+    u = auth.require(request, "owner")
+    return [dict(r) for r in ledger.db.execute("SELECT email,name FROM users WHERE factory_id=? AND role='operator'", (u["factory_id"],))]
+
+
+class Phone(BaseModel):
+    phone: str
+    name: str = ""
+
+
+@app.get("/api/phones")
+def list_phones(request: Request):
+    u = auth.require(request, "owner")
+    return wave5.phones(ledger, u["factory_id"])
+
+
+@app.post("/api/phones")
+def add_phone(p: Phone, request: Request):
+    u = auth.require(request, "owner")
+    wave5.add_phone(ledger, u["factory_id"], p.phone, p.name)
+    return wave5.phones(ledger, u["factory_id"])
+
+
+@app.post("/api/sms/inbound")
+async def sms_inbound(request: Request):
+    """Twilio-style webhook (form fields From, Body). Replies with TwiML when asked, else plain text."""
+    form = dict(await request.form()) if "form" in request.headers.get("content-type", "") else await request.json()
+    text = wave5.sms_reply(ledger, str(form.get("From", "")), str(form.get("Body", "")), _summary)
+    if "xml" in request.headers.get("accept", "") or request.query_params.get("twiml"):
+        from xml.sax.saxutils import escape
+        return Response(f"<?xml version='1.0' encoding='UTF-8'?><Response><Message>{escape(text)}</Message></Response>", media_type="application/xml")
+    return Response(text, media_type="text/plain; charset=utf-8")
+
+
+@app.post("/api/guardian/run")
+def guardian_run(request: Request):
+    u = auth.require(request, "owner")
+    return wave5.guardian(ledger, u["factory_id"], _alerts_for({u["factory_id"]}), force=True)
+
+
+@app.get("/api/outbox")
+def get_outbox(request: Request):
+    u = auth.require(request, "owner")
+    return wave5.outbox(ledger, u["factory_id"])
+
+
+class JobReq(BaseModel):
+    fault: str
+
+
+@app.post("/api/devices/{device_id}/jobs")
+def new_job(device_id: str, jr: JobReq, request: Request):
+    _access(request, device_id, "owner")
+    try:
+        return wave5.open_job(ledger, device_id, jr.fault, _summary(device_id)["facts"]["health_now"]["value"])
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+
+
+@app.get("/api/devices/{device_id}/jobs")
+def list_jobs(device_id: str, request: Request):
+    _access(request, device_id)
+    return wave5.jobs(ledger, device_id)
+
+
+class JobDone(BaseModel):
+    notes: str = ""
+
+
+@app.post("/api/jobs/{job_id}/complete")
+def complete_job(job_id: int, jd: JobDone, request: Request):
+    row = ledger.db.execute("SELECT device_id FROM jobs WHERE id=?", (job_id,)).fetchone()
+    if not row:
+        raise HTTPException(404, "no such job")
+    u = _access(request, row["device_id"], "owner", "operator")
+    h = _summary(row["device_id"])["facts"]["health_now"]["value"]
+    return wave5.close_job(ledger, job_id, jd.notes, h, lambda dev, action, detail: extras.approve(ledger, dev, action, detail, u["email"], "approved"))
+
+
+@app.get("/api/cluster")
+def cluster_view(request: Request):
+    u = auth.require(request)
+    by = {}
+    for d in ledger.devices():
+        by.setdefault(d["meta"].get("factory"), []).append(_summary(d["device_id"]))
+    return wave5.cluster(ledger, by, u.get("factory_id"), lambda fid: (auth.factory(fid) or {}).get("name", fid))
+
+
+@app.get("/api/cluster/parts")
+def cluster_parts(request: Request):
+    auth.require(request)
+    return wave5.parts_pool([_summary(d["device_id"]) for d in ledger.devices()])
+
+
+@app.get("/api/grid")
+def grid(request: Request):
+    u = auth.require(request, "owner")
+    return {**wave5.grid_signal(), **wave5.dr_capacity(_factory_summaries(u["factory_id"]))}
+
+
+class DR(BaseModel):
+    kw: float
+    window: str = "17:00–22:00"
+
+
+@app.post("/api/grid/commit")
+def grid_commit(dr: DR, request: Request):
+    u = auth.require(request, "owner")
+    return wave5.commit_dr(ledger, u["factory_id"], dr.kw, dr.window, u["email"])
+
+
+def _badge(fid: str) -> dict:
+    f = auth.factory(fid)
+    if not f:
+        raise HTTPException(404, "no such factory")
+    devs = [d for d in ledger.devices() if d["meta"].get("factory") == fid]
+    return wave5.badge(f, [_summary(d["device_id"]) for d in devs], all(ledger.verify_chain(d["device_id"]).ok for d in devs),
+                       lambda dg: base64.b64encode(ISSUER.sign(dg)).decode())
+
+
+@app.get("/api/factories/{fid}/badge.json")
+def badge_json(fid: str):
+    return _badge(fid)
+
+
+@app.get("/api/factories/{fid}/badge.svg")
+def badge_svg(fid: str):
+    return Response(wave5.badge_svg(_badge(fid)), media_type="image/svg+xml")
+
+
+@app.post("/api/fl/round")
+def fl_round(request: Request):
+    """Federated averaging across factories: each factory's update is computed from only its own records."""
+    auth.require(request)
+    updates, factories = [], set()
+    for d in ledger.devices():
+        factories.add(d["meta"].get("factory"))
+        updates.append(wave5.local_update(ledger.records(d["device_id"], limit=5000)))   # only sums & counts leave
+    model = wave5.fed_avg(updates)
+    model["factories"] = len(factories)
+    return model
 
 
 # ---------------------------------------------------------------- accounts

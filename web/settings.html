@@ -26,6 +26,32 @@
     <div class="row" style="flex-wrap:nowrap"><input id="grantee" placeholder="lender@bank.example"><button id="grant" class="primary">Share</button></div>
     <table style="margin-top:12px"><thead><tr><th>Lender</th><th>Since</th><th></th></tr></thead><tbody id="consents"></tbody></table>
   </div>
+  <div class="card">
+    <h3>Phones for SMS and WhatsApp</h3>
+    <p class="small muted" style="margin-top:0">Owners without a smartphone text <span class="mono">STATUS</span> to the Candor number. At night, alerts go to these numbers on WhatsApp.</p>
+    <div class="row" style="flex-wrap:nowrap"><input id="ph" placeholder="+91 98…"><input id="phn" placeholder="Name"><button id="addph">Add</button></div>
+    <table style="margin-top:10px"><tbody id="phones"></tbody></table>
+    <div class="hr"></div>
+    <div class="label" style="margin-bottom:6px">Try it: send an SMS</div>
+    <div class="row" style="flex-wrap:nowrap"><input id="smsfrom" class="mono" value="+919800000001"><input id="smsbody" value="STATUS"><button id="smsgo">Send</button></div>
+    <pre id="smsout" class="small mono" style="white-space:pre-wrap;margin:8px 0 0"></pre>
+  </div>
+  <div class="card">
+    <div class="row between"><h3 style="margin:0">Night-shift guardian</h3><button id="guard" class="small">Run now</button></div>
+    <p class="small muted">Between 22:00 and 06:00, severe alerts go to the phones above on WhatsApp, in Hindi and English. Messages are marked simulated until WhatsApp credentials are set.</p>
+    <div id="outbox" class="small"></div>
+  </div>
+  <div class="card">
+    <h3>Verified trust badge (ONDC / Udyam listings)</h3>
+    <p class="small muted" style="margin-top:0">Embed it on your listings. It links to a signed statement of real, verified capacity.</p>
+    <img id="badge" alt="Candor verified badge" style="display:block;margin:8px 0">
+    <input id="badgecode" class="mono" readonly>
+  </div>
+  <div class="card">
+    <h3>Operator skill passports</h3>
+    <p class="small muted" style="margin-top:0">Verified hours and machines per operator, built only from signed records. Each operator can take theirs to their next job.</p>
+    <div id="ops" class="small"></div>
+  </div>
 </div>
 <script>
 const $ = (id) => document.getElementById(id);
@@ -41,7 +67,22 @@ function consents(list) {
   $("invite").textContent = f.invite || "owner only";
   $("members").innerHTML = f.members.map((m) => `<tr><td>${m.name || ""}<div class="small muted">${m.email}</div></td><td><span class="pill">${m.role}</span></td><td class="small muted">${m.provider}</td></tr>`).join("");
   consents(f.consents);
+  const fid = f.id;
+  const src = `${location.origin}/api/factories/${fid}/badge.svg`;
+  document.getElementById("badge").src = src;
+  document.getElementById("badgecode").value = `<a href="${location.origin}/api/factories/${fid}/badge.json"><img src="${src}" alt="Candor verified"></a>`;
+  phones(await j("/api/phones")); outbox();
+  const ops = await j("/api/operators");
+  const ps = await Promise.all(ops.map((o) => j(`/api/operators/${encodeURIComponent(o.email)}/passport`).then((p) => ({ ...p, name: o.name }))));
+  document.getElementById("ops").innerHTML = ps.map((p) => `<div style="padding:8px 0;border-bottom:1px solid var(--line-2)"><b>${p.name}</b> <span class="muted">${p.operator}</span>
+    <div class="cite">${p.verified_run_hours} verified hours · ${p.machines.join(", ") || "no machines yet"} · avg health ${p.avg_health_while_running ?? "–"} · ${p.voice_notes} voice notes · ${p.tool_changes_logged} tool changes</div></div>`).join("") || `<span class="muted">No operators yet.</span>`;
 })();
+function phones(list) { document.getElementById("phones").innerHTML = list.map((p) => `<tr><td class="mono">${p.phone}</td><td>${p.name || ""}</td></tr>`).join(""); }
+async function outbox() { const o = await j("/api/outbox"); document.getElementById("outbox").innerHTML = o.map((m) => `<div style="padding:8px 0;border-bottom:1px solid var(--line-2)"><span class="pill ${m.status === "sent" ? "ok" : ""}">${m.status}</span> <span class="mono">${m.to_addr}</span><div style="margin-top:4px">${m.body}</div><div class="cite">${new Date(m.ts * 1000).toLocaleString()}</div></div>`).join("") || `<span class="muted">Nothing sent yet.</span>`; }
+document.getElementById("addph").onclick = async () => phones(await j("/api/phones", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ phone: document.getElementById("ph").value, name: document.getElementById("phn").value }) }));
+document.getElementById("smsgo").onclick = async () => { const fd = new URLSearchParams({ From: document.getElementById("smsfrom").value, Body: document.getElementById("smsbody").value });
+  document.getElementById("smsout").textContent = await (await fetch("/api/sms/inbound", { method: "POST", body: fd })).text(); };
+document.getElementById("guard").onclick = async () => { await j("/api/guardian/run", { method: "POST" }); outbox(); };
 $("grant").onclick = async () => { try { consents(await j("/api/consents", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ grantee: $("grantee").value }) })); $("grantee").value = ""; } catch (e) { alert(e.message); } };
 $("out").onclick = async (e) => { e.preventDefault(); await fetch("/api/auth/logout", { method: "POST" }); location.href = "/login"; };
 </script>
