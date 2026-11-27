@@ -29,3 +29,5 @@ signed bytes. No canonicalisation mismatches between JS and Python.
 
 ## Log
 - 2026-11-28 01:05 IST — scaffold, plan, features written. Repo creation blocked in session; user creating `candor` on GitHub.
+- 2026-11-28 ~01:30 IST — All 21 core features working end to end (pytest 8 groups + Playwright across owner/operator/bank/sensor/verify). Accounts: Google sign-in (needs GOOGLE_CLIENT_ID), demo roles, factories, invites, bank consent. Second wave ✅: #30 #31 #38 #39 #44 #47 #50 #51 #52 #59 #73. Premium "precision instrument" redesign of design system + owner dashboard (rail + tabs). Repo pushed to yugesh1111/candor.
+- NEXT: restyle remaining pages to match (verify/passport/settings/bank/watch already inherit tokens; check each), then remaining IDEAS.md items in order, Dockerfile + Render deploy config, README "Judges: start here".

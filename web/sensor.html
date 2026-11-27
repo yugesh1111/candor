@@ -334,7 +334,7 @@ $("say").onclick = async () => {
   speechSynthesis.cancel(); speechSynthesis.speak(u);
 };
 $("dash").href = "/#" + deviceId;
-net(navigator.onLine);
+$("net").className = "pill " + (navigator.onLine ? "ok" : "warn"); $("net").innerHTML = `<span class="dot"></span>${navigator.onLine ? "Online" : "Offline"}`;
 </script>
 </body>
 </html>
