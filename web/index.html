@@ -3,244 +3,334 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Candor Floor</title>
+<title>Candor</title>
 <link rel="stylesheet" href="/static/candor.css">
 <link rel="manifest" href="/static/manifest.json">
+<link rel="icon" href="/static/icon.svg">
 <script src="/static/js/qrcode.js"></script>
 <style>
-  .layout { display: grid; grid-template-columns: 380px minmax(0, 1fr); gap: 16px; margin: 20px auto 60px; }
-  @media (max-width: 980px) { .layout { grid-template-columns: 1fr; } }
-  .hero { margin: 28px auto 4px; }
-  .hero h1 { font-size: 44px; line-height: 1.05; }
-  .hero p { max-width: 720px; }
-  #qr svg { width: 132px; height: 132px; display: block; background: #fff; padding: 6px; border-radius: 8px; }
-  .meter { height: 6px; background: var(--line); border-radius: 3px; overflow: hidden; }
-  .meter > div { height: 100%; background: var(--accent); }
-  .anchors div { padding: 6px 0; border-bottom: 1px solid var(--line); }
+  .layout { display: grid; grid-template-columns: 290px minmax(0, 1fr); gap: 28px; margin: 24px auto 80px; }
+  @media (max-width: 1000px) { .layout { grid-template-columns: 1fr; } }
+  .rail { position: sticky; top: 78px; align-self: start; display: grid; gap: 20px; }
+  @media (max-width: 1000px) { .rail { position: static; } }
+  .mlist { border: 1px solid var(--line); border-radius: var(--r); background: var(--surface); overflow: hidden; }
+  .m { display: grid; grid-template-columns: 1fr 64px 40px; gap: 10px; align-items: center; padding: 12px 14px; border-top: 1px solid var(--line-2); cursor: pointer; position: relative; }
+  .m:first-child { border-top: 0; }
+  .m:hover { background: var(--line-2); }
+  .m.sel { background: var(--raised); }
+  .m.sel::before { content: ""; position: absolute; left: 0; top: 10px; bottom: 10px; width: 2px; background: var(--accent); border-radius: 2px; }
+  .m .n { font-weight: 500; font-size: 13.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .m .s { font-size: 11.5px; color: var(--muted); display: flex; gap: 6px; align-items: center; }
+  .m .h { font-family: "Geist Mono", monospace; font-size: 18px; text-align: right; font-variant-numeric: tabular-nums; }
+  .m canvas { height: 22px; }
+  .head { display: flex; justify-content: space-between; align-items: end; gap: 16px; flex-wrap: wrap; margin-bottom: 18px; }
+  .head h1 { font-size: 26px; font-weight: 500; letter-spacing: -.02em; }
+  .chartbox { border: 1px solid var(--line); border-radius: var(--r); background: var(--surface); padding: 16px 18px 12px; margin-top: 16px; }
+  .legend { display: flex; gap: 16px; font-size: 11.5px; color: var(--muted); margin-top: 8px; flex-wrap: wrap; }
+  .legend i { display: inline-block; width: 10px; height: 2px; vertical-align: middle; margin-right: 6px; }
+  .pane { padding-top: 22px; }
+  #qr svg { width: 120px; height: 120px; display: block; background: #fff; padding: 6px; border-radius: 6px; border: 1px solid var(--line); }
+  .anchor { display: flex; justify-content: space-between; gap: 8px; padding: 7px 0; border-top: 1px solid var(--line-2); font-size: 12px; }
+  .anchor:first-child { border-top: 0; }
+  #heat { display: flex; gap: 2px; height: 26px; }
+  #heat div { flex: 1; border-radius: 2px; }
+  .answer div { padding: 6px 0; border-bottom: 1px solid var(--line-2); display: flex; justify-content: space-between; gap: 12px; }
+  .answer div:last-child { border-bottom: 0; }
+  .empty { color: var(--muted); font-size: 13px; padding: 8px 0; }
 </style>
 </head>
 <body>
 <header class="top"><div class="wrap">
   <a href="/" class="brand">Candor<i>.</i></a>
-  <span id="fac" class="muted small"></span>
-  <nav class="links"><a href="/" class="on">Floor</a><a href="/sensor">Phone sensor</a><a href="/watch">Watch</a><a id="navpass" href="#">Passport</a><a href="/settings" id="navset">Factory</a><a href="#" id="out">Sign out</a></nav>
+  <span id="fac" class="crumb"></span>
+  <nav class="links">
+    <a href="/" class="on">Floor</a><a href="/sensor">Phone sensor</a><a href="/watch">Watch</a><a href="/tags">Tags</a>
+    <a href="/settings" id="navset">Factory</a><a href="#" id="out">Sign out</a>
+  </nav>
 </div></header>
 
-<div class="wrap hero">
-  <h1 class="display">Every machine, <i>on the record.</i></h1>
-  <p class="muted">Old machines in Indian factories, turned into trusted witnesses: an ordinary phone listens to each one, every reading is signed on the spot, and agents turn those records into maintenance decisions and carbon certificates that EU buyers can check for themselves.</p>
-</div>
-
 <div class="wrap layout">
-  <!-- left: the floor -->
-  <div class="grid" style="align-content:start">
-    <div class="card">
-      <h3>The floor</h3>
-      <table><thead><tr><th>Machine</th><th>Health</th><th>Status</th></tr></thead><tbody id="floor"></tbody></table>
+  <aside class="rail">
+    <div>
+      <div class="row between" style="margin-bottom:8px"><span class="label">Machines</span><span id="mcount" class="label"></span></div>
+      <div id="floor" class="mlist"></div>
     </div>
-    <div class="card">
-      <h3>Public anchor log</h3>
-      <p class="small muted" style="margin-top:0">Every minute, all new records are sealed into one Merkle root. Anyone can prove a record is inside it.</p>
-      <div id="anchors" class="anchors small"></div>
-      <button id="anchorNow" class="small" style="margin-top:10px">Seal now</button>
+    <div>
+      <div class="row between" style="margin-bottom:8px"><span class="label">Public anchor log</span><button id="anchorNow" class="ghost small" style="padding:2px 6px">Seal now</button></div>
+      <div id="anchors" class="panel" style="padding:8px 14px"></div>
     </div>
-    <div class="card" id="c-capsule">
-      <h3>The 2036 capsule</h3>
-      <p class="small muted" style="margin-top:0">Seal today's signed state of your factory. In 2036, anyone can re-verify that nothing was rewritten.</p>
-      <button id="seal" class="small">Seal into the capsule</button>
-      <div id="capsule" class="small" style="margin-top:8px"></div>
-      <div class="hr"></div>
-      <a href="/tags" class="small">Print QR tags for every machine →</a>
-    </div>
-  </div>
-
-  <!-- right: one machine -->
-  <div class="grid" style="align-content:start">
-    <div class="card">
-      <div class="row between">
-        <div><h2 id="mname" class="display" style="font-size:34px">–</h2><div id="mmeta" class="small muted"></div></div>
-        <div class="row"><button id="speak">हिंदी ब्रीफ़िंग</button><a id="passlink" class="btn" href="#">Machine passport</a></div>
-      </div>
-      <div class="grid g4" style="margin-top:16px">
-        <div class="stat"><div id="s-health" class="v">–</div><div class="l">health / 100</div></div>
-        <div class="stat"><div id="s-ttf" class="v">–</div><div class="l">to alarm line</div></div>
-        <div class="stat"><div id="s-idle" class="v">–</div><div class="l">idle burn / year</div></div>
-        <div class="stat"><div id="s-co2" class="v">–</div><div class="l">kg CO₂e per part</div></div>
-      </div>
-      <canvas id="chart" height="150" style="margin-top:16px"></canvas>
-      <div class="row small muted" style="gap:16px;margin-top:6px"><span><span class="dot" style="color:var(--accent)"></span> health</span><span><span class="dot" style="color:var(--warn)"></span> idle</span><span><span class="dot" style="color:var(--bad)"></span> fault</span><span>— alarm line</span></div>
-    </div>
-
-    <div class="grid g2">
-      <div class="card"><div class="row between"><h3>Maintenance agent</h3><span id="w-m" class="pill"></span></div><div id="a-maint"></div></div>
-      <div class="card"><div class="row between"><h3>CBAM agent</h3><span id="w-c" class="pill"></span></div><div id="a-cbam"></div></div>
-    </div>
-
-    <div class="grid g2">
-      <div class="card" id="c-border">
-        <h3>Your buyer's carbon bill at the EU border</h3>
-        <div id="border"></div>
-      </div>
-      <div class="card">
-        <h3>Ask this machine</h3>
-        <div class="row" style="flex-wrap:nowrap"><input id="q" placeholder="Why so much idling? · कब रुकेगी?"><button id="askb">Ask</button></div>
-        <div id="ans" class="small" style="margin-top:10px"></div>
-        <div class="hr"></div>
-        <div id="cf" class="small"></div>
-        <div id="pf" class="small" style="margin-top:8px"></div>
+    <div id="c-capsule" class="own">
+      <div class="label" style="margin-bottom:8px">The 2036 capsule</div>
+      <div class="panel" style="padding:14px">
+        <p class="small muted">Seal today's signed state of this factory, to be re-verified at TiE Global Summit 2036.</p>
+        <button id="seal">Seal into the capsule</button>
+        <div id="capsule" class="small" style="margin-top:10px"></div>
       </div>
     </div>
+  </aside>
 
-    <div class="card" id="c-approve">
-      <div class="row between"><h3>Actions waiting for your sign-off</h3><span class="small muted">Agents propose · people decide · every decision is hash-chained</span></div>
-      <div id="actions"></div>
-      <div id="decisions" class="small muted" style="margin-top:8px"></div>
+  <main>
+    <div class="head">
+      <div><div id="mkind" class="label" style="margin-bottom:6px"></div><h1 id="mname">–</h1><div id="mmeta" class="small muted" style="margin-top:4px"></div></div>
+      <div class="row"><button id="speak" class="ghost">हिंदी ब्रीफ़िंग</button><a id="passlink" class="btn" href="#">Machine passport</a></div>
     </div>
 
-    <div class="grid g2">
-      <div class="card">
-        <h3>Integrity</h3>
-        <div id="heat" style="display:flex;gap:2px;height:22px;margin-bottom:10px"></div>
-        <div id="chain" class="banner ok">…</div>
-        <p class="small muted">The skeptic auditor re-checks every agent claim against these signed records. Try editing the database the way a dishonest insider would:</p>
-        <div class="row"><button id="tamper" class="danger">Tamper with one reading</button><button id="restore">Restore</button></div>
-      </div>
-      <div class="card">
-        <h3>Carbon certificate for a buyer</h3>
-        <div class="row" style="align-items:end">
-          <div style="flex:1"><label>Claim: at most … kg CO₂e per part</label><input id="thr" type="number" step="0.05" value="0.5"></div>
-          <button id="issue" class="primary">Issue</button>
+    <div class="readouts">
+      <div class="readout"><div id="s-health" class="v">–</div><div class="l">Health, out of 100</div></div>
+      <div class="readout"><div id="s-ttf" class="v">–</div><div class="l">Until the alarm line</div></div>
+      <div class="readout"><div id="s-idle" class="v">–</div><div class="l">Lost to idling, per year</div></div>
+      <div class="readout"><div id="s-co2" class="v">–</div><div class="l">kg CO₂e per part</div></div>
+    </div>
+
+    <div class="chartbox">
+      <div class="row between"><span class="label">Health · last 3 hours</span><span id="chain-mini" class="pill"></span></div>
+      <canvas id="chart" height="170" style="margin-top:10px"></canvas>
+      <div class="legend"><span><i style="background:var(--accent)"></i>Health</span><span><i style="background:var(--warn-soft);height:8px"></i>Idling</span><span><i style="background:var(--bad)"></i>Fault heard</span><span><i style="background:var(--faint)"></i>Alarm line</span></div>
+    </div>
+
+    <div class="tabs" id="tabs">
+      <button data-t="overview" class="on">Overview</button>
+      <button data-t="agents">Agents</button>
+      <button data-t="carbon" class="own">Carbon &amp; buyers</button>
+      <button data-t="integrity">Integrity</button>
+      <button data-t="decisions" class="own">Decisions <span id="dcount" class="count"></span></button>
+    </div>
+
+    <section class="pane" data-p="overview">
+      <div class="grid g2">
+        <div class="panel">
+          <h3>Ask this machine</h3>
+          <div class="row" style="flex-wrap:nowrap"><input id="q" placeholder="Why so much idling?  ·  कब रुकेगी?"><button id="askb">Ask</button></div>
+          <div id="ans" class="answer small" style="margin-top:10px"></div>
+          <p class="small muted" style="margin:8px 0 0">Answers come only from signed records, and every line cites them.</p>
         </div>
-        <div id="cert" class="small" style="margin-top:12px"></div>
+        <div class="panel">
+          <h3>What Candor heard</h3>
+          <div id="cf" class="small" style="margin-bottom:14px"></div>
+          <div id="pf" class="small"></div>
+        </div>
+        <div class="panel"><h3>Green-loan readiness</h3><div id="green"></div></div>
+        <div class="panel"><h3>Pithampur cluster benchmark</h3><div id="bench"></div></div>
       </div>
-    </div>
+    </section>
 
-    <div class="grid g2">
-      <div class="card"><h3>Green-loan readiness</h3><div id="green"></div></div>
-      <div class="card"><h3>Pithampur cluster benchmark</h3><div id="bench"></div></div>
-    </div>
-  </div>
+    <section class="pane hidden" data-p="agents">
+      <p class="small muted" style="max-width:680px">Agents may write the words; they may not invent a number. A skeptic auditor re-derives every claim from the signed ledger, and anything it can't trace is marked.</p>
+      <div class="grid g2">
+        <div class="panel"><div class="row between"><h3 style="margin:0">Maintenance agent</h3><span id="w-m" class="pill"></span></div><div id="a-maint" style="margin-top:6px"></div></div>
+        <div class="panel own"><div class="row between"><h3 style="margin:0">CBAM agent</h3><span id="w-c" class="pill"></span></div><div id="a-cbam" style="margin-top:6px"></div></div>
+      </div>
+    </section>
+
+    <section class="pane hidden own" data-p="carbon">
+      <div class="grid g2">
+        <div class="panel">
+          <h3>Your buyer's carbon bill at the EU border</h3>
+          <div id="border"></div>
+        </div>
+        <div class="panel">
+          <h3>Certificate for a buyer</h3>
+          <p class="small muted">A zero-knowledge proof shows the claim holds without revealing your energy bill or volumes. A claim that isn't true is refused.</p>
+          <div class="row" style="align-items:end;flex-wrap:nowrap">
+            <div style="flex:1"><label>At most … kg CO₂e per part</label><input id="thr" type="number" step="0.05" value="0.5"></div>
+            <button id="issue" class="primary">Issue</button>
+          </div>
+          <div id="cert" class="small" style="margin-top:14px"></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="pane hidden" data-p="integrity">
+      <div class="panel">
+        <div class="row between"><h3 style="margin:0">Ledger</h3><span id="heatcap" class="small muted"></span></div>
+        <div id="chain" class="banner ok" style="margin:12px 0">…</div>
+        <div class="label" style="margin-bottom:6px">Each block is a slice of history · red means altered after signing</div>
+        <div id="heat"></div>
+        <div class="row own" style="margin-top:16px">
+          <button id="tamper" class="danger">Edit one reading, as a dishonest insider would</button>
+          <button id="restore" class="ghost">Restore</button>
+          <span id="tmsg" class="small"></span>
+        </div>
+      </div>
+    </section>
+
+    <section class="pane hidden own" data-p="decisions">
+      <div class="panel">
+        <div class="row between"><h3 style="margin:0">Waiting for your sign-off</h3><span class="small muted">Agents propose. People decide. Every decision is hash-chained.</span></div>
+        <div id="actions" style="margin-top:6px"></div>
+      </div>
+      <div class="panel" style="margin-top:16px"><h3>Decision log</h3><div id="decisions" class="small"></div></div>
+    </section>
+  </main>
 </div>
 
 <script type="module">
 const $ = (id) => document.getElementById(id);
 const j = (u, o) => fetch(u, o).then(async (r) => { if (r.status === 401) { location.href = "/login"; throw new Error("sign in"); } const d = await r.json(); if (!r.ok) throw new Error(d.detail || d.error || r.status); return d; });
+const post = (u, b) => j(u, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(b || {}) });
 const inr = (x) => "₹" + Math.round(x).toLocaleString("en-IN");
 const FAULT = { bearing: "Bearing wear", imbalance: "Imbalance", looseness: "Looseness" };
 const STATE = { run: "Running", idle: "Idling", off: "Off" };
-let sel = location.hash.slice(1) || null, devs = [];
+const css = (v) => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+let sel = location.hash.slice(1) || null, devs = [], tab = "overview";
 
-function pillFor(d) {
+const meR = await fetch("/api/me");
+if (!meR.ok) location.href = "/login";
+const ME = await meR.json();
+if (ME.role === "bank") location.href = "/bank";
+const OWNER = ME.role === "owner";
+$("fac").textContent = `${ME.factory?.name || ""} · ${ME.factory?.city || ""}`;
+if (!OWNER) document.querySelectorAll(".own").forEach((e) => e.classList.add("hidden"));
+
+document.querySelectorAll("#tabs button").forEach((b) => (b.onclick = () => {
+  tab = b.dataset.t;
+  document.querySelectorAll("#tabs button").forEach((x) => x.classList.toggle("on", x === b));
+  document.querySelectorAll(".pane").forEach((p) => p.classList.toggle("hidden", p.dataset.p !== tab || (!OWNER && p.classList.contains("own"))));
+  loadTab();
+}));
+
+function canvas(c, H) {
+  const dpr = devicePixelRatio || 1, W = c.clientWidth; c.width = W * dpr; c.height = H * dpr;
+  const g = c.getContext("2d"); g.scale(dpr, dpr); g.clearRect(0, 0, W, H); return [g, W];
+}
+function spark(c, vals, color) {
+  const H = 22, [g, W] = canvas(c, H); if (vals.length < 2) return;
+  g.strokeStyle = color; g.lineWidth = 1.25; g.beginPath();
+  vals.forEach((v, i) => { const x = (i / (vals.length - 1)) * W, y = H - 2 - (v / 100) * (H - 4); i ? g.lineTo(x, y) : g.moveTo(x, y); }); g.stroke();
+}
+function chart(series, alarm) {
+  const H = 170, [g, W] = canvas($("chart"), H); if (!series.length) return;
+  const n = series.length, x = (i) => (i / (n - 1 || 1)) * W, y = (h) => H - 14 - (h / 100) * (H - 24), bw = W / n + 0.5;
+  series.forEach((p, i) => { if (p.state === "idle") { g.fillStyle = css("--warn-soft"); g.fillRect(x(i), 0, bw, H - 10); } });
+  g.strokeStyle = css("--line"); g.lineWidth = 1;
+  for (const v of [25, 50, 75, 100]) { g.beginPath(); g.moveTo(0, y(v) + .5); g.lineTo(W, y(v) + .5); g.stroke(); }
+  g.fillStyle = css("--faint"); g.font = "10px Geist Mono"; for (const v of [50, 100]) g.fillText(v, 2, y(v) - 3);
+  g.strokeStyle = css("--faint"); g.setLineDash([3, 4]); g.beginPath(); g.moveTo(0, y(alarm)); g.lineTo(W, y(alarm)); g.stroke(); g.setLineDash([]);
+  series.forEach((p, i) => { if (p.fault && p.fault !== "none") { g.fillStyle = css("--bad"); g.fillRect(x(i), H - 6, bw, 3); } });
+  g.strokeStyle = css("--accent"); g.lineWidth = 1.5; g.lineJoin = "round"; g.beginPath();
+  series.forEach((p, i) => (i ? g.lineTo(x(i), y(p.health)) : g.moveTo(x(i), y(p.health)))); g.stroke();
+  const last = series[n - 1]; g.fillStyle = css("--accent"); g.beginPath(); g.arc(x(n - 1) - 2, y(last.health), 3, 0, 7); g.fill();
+}
+function status(d) {
   const f = Object.keys(d.faults || {});
-  if (d.health !== null && d.health < 40) return `<span class="pill bad"><span class="dot"></span>Stop soon</span>`;
-  if (f.length) return `<span class="pill warn"><span class="dot"></span>${FAULT[f[0]] || f[0]}</span>`;
-  return `<span class="pill ok"><span class="dot"></span>${STATE[d.state] || "–"}</span>`;
+  if (d.health !== null && d.health < 40) return ["bad", "Stop soon"];
+  if (f.length) return ["warn", FAULT[f[0]] || f[0]];
+  return ["ok", STATE[d.state] || "–"];
 }
 
 async function floor() {
   devs = await j("/api/devices");
   if (!sel || !devs.find((d) => d.device_id === sel)) sel = devs[0]?.device_id;
-  $("floor").innerHTML = devs.map((d) => `<tr class="click ${d.device_id === sel ? "sel" : ""}" data-id="${d.device_id}">
-    <td><b>${d.machine}</b><div class="small muted">${d.kind === "edge" ? "Linux edge · metered" : "phone sensor"} · ${d.records} records</div></td>
-    <td class="display" style="font-size:24px">${d.health === null ? "–" : Math.round(d.health)}</td><td>${pillFor(d)}</td></tr>`).join("");
-  document.querySelectorAll("#floor tr").forEach((tr) => (tr.onclick = () => { sel = tr.dataset.id; location.hash = sel; refresh(true); }));
+  $("mcount").textContent = devs.length;
+  $("floor").innerHTML = devs.map((d) => { const [c, t] = status(d); return `<div class="m ${d.device_id === sel ? "sel" : ""}" data-id="${d.device_id}">
+    <div style="min-width:0"><div class="n">${d.machine}</div><div class="s"><span class="dot" style="color:var(--${c})"></span>${t}</div></div>
+    <canvas data-spark="${d.device_id}"></canvas><div class="h">${d.health === null ? "–" : Math.round(d.health)}</div></div>`; }).join("")
+    || `<div class="empty" style="padding:14px">No machines yet. <a href="/sensor">Put a phone on one →</a></div>`;
+  devs.forEach((d) => { const c = document.querySelector(`[data-spark="${d.device_id}"]`); if (c) spark(c, d.spark || [], css(d.health < 40 ? "--bad" : "--ink-2")); });
+  document.querySelectorAll(".m").forEach((el) => (el.onclick = () => { sel = el.dataset.id; location.hash = sel; refresh(); }));
 }
 
-function chart(series, alarm) {
-  const c = $("chart"), dpr = devicePixelRatio || 1, W = c.clientWidth, H = 150;
-  c.width = W * dpr; c.height = H * dpr; const g = c.getContext("2d"); g.scale(dpr, dpr);
-  const css = getComputedStyle(document.documentElement), col = (v) => css.getPropertyValue(v).trim();
-  g.clearRect(0, 0, W, H);
-  if (!series.length) return;
-  const x = (i) => (i / (series.length - 1 || 1)) * W, y = (h) => H - 6 - (h / 100) * (H - 12);
-  series.forEach((p, i) => { if (p.state === "idle") { g.fillStyle = col("--warn-soft"); g.fillRect(x(i), 0, W / series.length + 1, H); } });
-  series.forEach((p, i) => { if (p.fault && p.fault !== "none") { g.fillStyle = col("--bad"); g.fillRect(x(i), H - 4, W / series.length + 1, 4); } });
-  g.strokeStyle = col("--muted"); g.setLineDash([4, 4]); g.beginPath(); g.moveTo(0, y(alarm)); g.lineTo(W, y(alarm)); g.stroke(); g.setLineDash([]);
-  g.strokeStyle = col("--accent"); g.lineWidth = 2; g.beginPath();
-  series.forEach((p, i) => (i ? g.lineTo(x(i), y(p.health)) : g.moveTo(x(i), y(p.health)))); g.stroke();
+async function refresh() {
+  await floor();
+  if (!sel) return;
+  const d = devs.find((x) => x.device_id === sel);
+  $("passlink").href = "/passport/" + sel;
+  const [s, ch, an] = await Promise.all([j(`/api/devices/${sel}/summary`), j(`/api/devices/${sel}/chain`), j("/api/anchors")]);
+  $("mkind").textContent = d.kind === "edge" ? "Linux edge box · metered" : "Phone sensor · energy estimated";
+  $("mname").textContent = d.machine;
+  $("mmeta").innerHTML = `${s.config.rated_kw} kW rated · ${s.config.product} · <span class="mono">${sel}</span>`;
+  if (!s.empty) {
+    const f = s.facts, t = f.ttf.value;
+    $("s-health").innerHTML = `${Math.round(f.health_now.value)}<small>/100</small>`;
+    $("s-health").style.color = f.health_now.value < 40 ? "var(--bad)" : "";
+    $("s-ttf").innerHTML = t && t.minutes === 0 ? `now` : t && t.minutes ? `${Math.round(t.minutes)}<small>min</small>` : `stable`;
+    $("s-idle").textContent = inr(f.idle_inr_year.value);
+    $("s-co2").textContent = f.co2_per_part_kg.value ?? "–";
+    chart(s.series, s.config.health_alarm);
+  }
+  $("chain-mini").className = "pill " + (ch.ok ? "ok" : "bad");
+  $("chain-mini").innerHTML = `<span class="dot"></span>${ch.ok ? `${ch.count} signed records · intact` : `Altered at record ${ch.first_bad_seq}`}`;
+  $("anchors").innerHTML = an.slice(0, 5).map((a) => `<div class="anchor"><span class="mono">${a.root.slice(0, 14)}…</span><span class="muted">${a.size} · ${new Date(a.created * 1000).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
+    ${a.ots === "pending-bitcoin" ? ` · <a href="/api/anchors/${a.id}/ots" title="OpenTimestamps proof, committed into Bitcoin">₿ proof</a>` : ""}</span></div>`).join("") || `<div class="empty">None yet</div>`;
+  loadTab(ch);
+}
+
+async function loadTab(ch) {
+  if (!sel) return;
+  if (tab === "overview") {
+    const [cf, pf, gr, be] = await Promise.all([j(`/api/devices/${sel}/counterfactual`), j(`/api/devices/${sel}/power`), j(`/api/devices/${sel}/green`), j(`/api/devices/${sel}/benchmark`)]);
+    $("cf").innerHTML = cf.text ? `<div class="label" style="margin-bottom:4px">Hindsight</div>${cf.text}` : `<span class="muted">No fault on record. It sounds like its healthy self.</span>`;
+    $("pf").innerHTML = pf.avg_pf ? `<div class="label" style="margin-bottom:4px">Power factor</div><span class="mono">${pf.avg_pf}</span> against the DISCOM floor of ${pf.threshold}. ${pf.penalty_pct ? `That's roughly a ${pf.penalty_pct}% surcharge on energy charges. ${pf.advice}.` : pf.advice + "."}` : `<span class="muted small">Power factor needs a CT-clamp meter (Linux edge box).</span>`;
+    $("green").innerHTML = `<div class="readout"><div class="v">${gr.score}<small>/100</small></div></div>` + gr.parts.map((p) => `<div class="small" style="margin-top:10px"><div class="row between"><span>${p.item}</span><span class="mono muted">${p.points}/${p.max}</span></div><div class="meter"><div style="width:${100 * p.points / p.max}%"></div></div></div>`).join("");
+    $("bench").innerHTML = be.peers ? `<p class="small muted">Against ${be.peers} anonymised machines in the cluster. Bars show the share of peers this machine beats.</p>` +
+      [["Less idle time", be.idle_share_percentile], ["Lower CO₂ per part", be.co2_per_part_percentile], ["Healthier", be.health_percentile]]
+        .map(([l, v]) => `<div class="small" style="margin-top:12px"><div class="row between"><span>${l}</span><span class="mono muted">${v ?? "–"}%</span></div><div class="meter"><div style="width:${v ?? 0}%;background:var(--accent)"></div></div></div>`).join("") : `<div class="empty">No peers yet.</div>`;
+  }
+  if (tab === "agents") {
+    const calls = [j(`/api/devices/${sel}/agents/maintenance`)]; if (OWNER) calls.push(j(`/api/devices/${sel}/agents/cbam`));
+    const [m, cb] = await Promise.all(calls);
+    claims($("a-maint"), $("w-m"), m); if (cb) claims($("a-cbam"), $("w-c"), cb);
+  }
+  if (tab === "carbon" && OWNER) {
+    const bb = await j(`/api/devices/${sel}/border`);
+    $("border").innerHTML = bb.mass_t ? `<div class="grid g2" style="gap:0;border:1px solid var(--line);border-radius:var(--r-sm)">
+        <div class="readout" style="padding:14px"><div class="v">${inr(bb.actual_inr)}</div><div class="l">With Candor's verified data</div></div>
+        <div class="readout" style="padding:14px;border-left:1px solid var(--line)"><div class="v" style="color:var(--bad)">${inr(bb.default_inr)}</div><div class="l">Using EU default values</div></div></div>
+      <p style="margin-top:14px">On this machine alone, verified data saves your buyer about <b>${inr(bb.saving_inr_year)}</b> a year. That's the reason they keep ordering from you.</p>
+      <p class="small muted">€${bb.assumptions.eu_ets_eur_t}/t CO₂ · ₹${bb.assumptions.eur_inr}/€ · illustrative default ${bb.assumptions.cbam_default_indirect_t_per_t} t/t. ${bb.note}</p>` : `<div class="empty">No production recorded yet.</div>`;
+  }
+  if (tab === "integrity") {
+    ch = ch || (await j(`/api/devices/${sel}/chain`));
+    const it = await j(`/api/devices/${sel}/integrity`);
+    $("chain").className = "banner " + (ch.ok ? "ok" : "bad");
+    $("chain").innerHTML = ch.ok ? `All ${ch.count} records are signed by this machine's key and chained. Nothing has been altered.` : `History was altered at record ${ch.first_bad_seq}: ${ch.reason}. Every agent claim built on it is now flagged.`;
+    $("heatcap").textContent = `${it.records} records · ${it.altered} altered`;
+    $("heat").innerHTML = it.cells.map((c) => `<div title="records ${c.from_seq}–${c.to_seq}${c.altered ? " · " + c.altered + " altered" : ""}" style="background:${c.altered ? "var(--bad)" : "var(--ok-soft)"};border:1px solid ${c.altered ? "var(--bad)" : "color-mix(in srgb, var(--ok) 20%, transparent)"}"></div>`).join("");
+  }
+  if (tab === "decisions" && OWNER) {
+    const [fx, ap] = await Promise.all([j(`/api/devices/${sel}/fixes`), j(`/api/devices/${sel}/approvals`)]);
+    const done = new Set(ap.map((a) => a.action));
+    $("dcount").textContent = fx.filter((f) => !done.has(f.fix)).length || "";
+    $("actions").innerHTML = fx.map((f) => `<div class="claim" style="grid-template-columns:1fr auto">
+      <div><div>${f.fix}</div><div class="cite">net ${inr(f.net_inr)}${f.per ? " a year" : ""} · costs ${inr(f.cost_inr)} · ${f.observations ? f.observations + " observations" : "from idle records"}</div></div>
+      ${done.has(f.fix) ? `<span class="pill">decided</span>` : `<div class="row" style="flex-wrap:nowrap"><button class="primary" data-ok="${encodeURIComponent(f.fix)}">Approve</button><button class="ghost" data-no="${encodeURIComponent(f.fix)}">Reject</button></div>`}</div>`).join("") || `<div class="empty">Nothing to decide on this machine.</div>`;
+    $("decisions").innerHTML = ap.map((a) => `<div class="claim"><span class="pill ${a.decision === "approved" ? "ok" : ""}">${a.decision}</span><div>${a.action}<div class="cite">${a.approver} · ${new Date(a.ts * 1000).toLocaleString()} · ${a.hash.slice(0, 12)} ← ${a.prev.slice(0, 8)}</div></div></div>`).join("") || `<div class="empty">No decisions yet.</div>`;
+    const decide = async (fix, decision) => { await post(`/api/devices/${sel}/approvals`, { action: decodeURIComponent(fix), decision, detail: { machine: sel } }); loadTab(); };
+    document.querySelectorAll("[data-ok]").forEach((b) => (b.onclick = () => decide(b.dataset.ok, "approved")));
+    document.querySelectorAll("[data-no]").forEach((b) => (b.onclick = () => decide(b.dataset.no, "rejected")));
+  }
 }
 
 function claims(el, wEl, a) {
   wEl.textContent = a.writer === "deterministic" ? "rule engine" : a.writer;
   el.innerHTML = a.claims.map((c) => `<div class="claim fade">
-    <span class="pill ${c.verdict === "verified" ? "ok" : "bad"}" title="${c.why}">${c.verdict === "verified" ? "✓ verified" : "✕ " + c.verdict}</span>
-    <div>${c.text}<div class="cite">cites ${c.cites.slice(0, 3).map((h) => h.slice(0, 10)).join(" · ")}${c.verdict !== "verified" ? " — " + c.why : ""}</div></div></div>`).join("") || `<p class="muted small">No data yet.</p>`;
+    <span class="pill ${c.verdict === "verified" ? "ok" : "bad"}" title="${c.why}">${c.verdict === "verified" ? "Verified" : c.verdict === "mismatch" ? "Mismatch" : "Uncited"}</span>
+    <div>${c.text}<div class="cite">${c.verdict === "verified" ? "cites " + c.cites.slice(0, 3).map((h) => h.slice(0, 10)).join(" · ") : c.why}</div></div></div>`).join("") || `<div class="empty">No data yet.</div>`;
 }
 
-async function refresh(full = false) {
-  await floor();
-  if (!sel) return;
-  const d = devs.find((x) => x.device_id === sel);
-  $("passlink").href = $("navpass").href = "/passport/" + sel;
-  const [s, m, cb, ch, gr, be, an] = await Promise.all([
-    j(`/api/devices/${sel}/summary`), j(`/api/devices/${sel}/agents/maintenance`), j(`/api/devices/${sel}/agents/cbam`),
-    j(`/api/devices/${sel}/chain`), j(`/api/devices/${sel}/green`), j(`/api/devices/${sel}/benchmark`), j("/api/anchors")]);
-  $("mname").textContent = d.machine;
-  $("mmeta").textContent = `${d.kind === "edge" ? "Linux edge box, CT-clamp metered" : "Phone sensor, energy estimated from state"} · ${s.config.rated_kw} kW rated · device ${sel}`;
-  if (!s.empty) {
-    const f = s.facts;
-    $("s-health").textContent = Math.round(f.health_now.value);
-    const t = f.ttf.value;
-    $("s-ttf").textContent = t && t.minutes === 0 ? "now" : t && t.minutes ? `${Math.round(t.minutes)} min` : "stable";
-    $("s-idle").textContent = inr(f.idle_inr_year.value);
-    $("s-co2").textContent = f.co2_per_part_kg.value ?? "–";
-    chart(s.series, s.config.health_alarm);
-  }
-  claims($("a-maint"), $("w-m"), m); claims($("a-cbam"), $("w-c"), cb);
-  $("chain").className = "banner " + (ch.ok ? "ok" : "bad");
-  $("chain").innerHTML = ch.ok ? `<b>✓ ${ch.count} records</b>&nbsp;signed and chained, nothing altered.` : `<b>✕ Broken at record ${ch.first_bad_seq}</b>&nbsp;— ${ch.reason}.`;
-  $("green").innerHTML = `<div class="display" style="font-size:44px">${gr.score}<span class="muted" style="font-size:20px"> / 100</span></div>` +
-    gr.parts.map((p) => `<div class="small" style="margin-top:8px">${p.item} <span class="muted">${p.points}/${p.max}</span><div class="meter"><div style="width:${100 * p.points / p.max}%"></div></div></div>`).join("");
-  $("bench").innerHTML = be.peers ? `<p class="small muted" style="margin-top:0">Compared with ${be.peers} anonymised peer machines. Higher means better than more of them.</p>` +
-    [["Less idle time", be.idle_share_percentile], ["Lower CO₂ per part", be.co2_per_part_percentile], ["Healthier", be.health_percentile]]
-      .map(([l, v]) => `<div class="small" style="margin-top:10px">${l} <span class="muted">beats ${v ?? "–"}%</span><div class="meter"><div style="width:${v ?? 0}%"></div></div></div>`).join("") : `<p class="muted small">No peers yet.</p>`;
-  $("anchors").innerHTML = an.slice(0, 6).map((a) => `<div><span class="mono">${a.root.slice(0, 20)}…</span> <span class="muted">· ${a.size} records · ${new Date(a.created * 1000).toLocaleTimeString()}</span>
-    ${a.ots === "pending-bitcoin" ? `<a class="pill acc" href="/api/anchors/${a.id}/ots" title="OpenTimestamps proof: committed into Bitcoin">₿ timestamp</a>` : ""}</div>`).join("") || `<span class="muted">none yet</span>`;
-  extra();
-}
-
-async function extra() {
-  const owner = ME.role === "owner";
-  const [cf, pf, it, ap] = await Promise.all([j(`/api/devices/${sel}/counterfactual`), j(`/api/devices/${sel}/power`), j(`/api/devices/${sel}/integrity`), j(`/api/devices/${sel}/approvals`)]);
-  $("cf").innerHTML = cf.text ? `<b>Hindsight:</b> ${cf.text}` : "";
-  $("pf").innerHTML = pf.avg_pf ? `<b>Power factor ${pf.avg_pf}</b> (DISCOM floor ${pf.threshold}) — ${pf.penalty_pct ? `about ${pf.penalty_pct}% surcharge on energy charges. ${pf.advice}.` : pf.advice}` : `<span class="muted">${pf.note}</span>`;
-  $("heat").innerHTML = it.cells.map((c) => `<div title="records ${c.from_seq}–${c.to_seq}${c.altered ? ": " + c.altered + " altered" : ""}" style="flex:1;border-radius:2px;background:${c.altered ? "var(--bad)" : "var(--ok-soft)"}"></div>`).join("");
-  $("decisions").innerHTML = ap.slice(0, 4).map((a) => `${a.decision === "approved" ? "✓" : "✕"} ${a.action} — ${a.approver}, ${new Date(a.ts * 1000).toLocaleString()} <span class="mono">${a.hash.slice(0, 10)}</span>`).join("<br>");
-  if (owner) {
-    const [bb, fx] = await Promise.all([j(`/api/devices/${sel}/border`), j(`/api/devices/${sel}/fixes`)]);
-    $("border").innerHTML = bb.mass_t ? `<div class="grid g2"><div class="stat"><div class="v">${inr(bb.actual_inr)}</div><div class="l">with Candor's verified data</div></div>
-      <div class="stat"><div class="v" style="color:var(--bad)">${inr(bb.default_inr)}</div><div class="l">using EU default values</div></div></div>
-      <p class="small">Verified data saves your buyer <b>${inr(bb.saving_inr_year)}</b> a year on this machine alone. That's your edge over suppliers who can't prove their numbers.</p>
-      <p class="small muted">Assumes €${bb.assumptions.eu_ets_eur_t}/t CO₂, ₹${bb.assumptions.eur_inr}/€, illustrative default ${bb.assumptions.cbam_default_indirect_t_per_t} t/t. ${bb.note}</p>` : `<span class="muted small">No production recorded yet.</span>`;
-    const done = new Set(ap.map((a) => a.action));
-    $("actions").innerHTML = fx.map((f) => `<div class="claim"><span class="pill ${done.has(f.fix) ? "ok" : "acc"}">${done.has(f.fix) ? "decided" : "proposed"}</span>
-      <div class="row between" style="flex-wrap:nowrap"><div>${f.fix}<div class="cite">net ${inr(f.net_inr)}${f.per ? "/year" : ""} · cost ${inr(f.cost_inr)}</div></div>
-      ${done.has(f.fix) ? "" : `<div class="row" style="flex-wrap:nowrap"><button class="small" data-ok="${encodeURIComponent(f.fix)}">Approve</button><button class="small danger" data-no="${encodeURIComponent(f.fix)}">Reject</button></div>`}</div></div>`).join("") || `<span class="muted small">Nothing to decide.</span>`;
-    const decide = async (fix, decision) => { await j(`/api/devices/${sel}/approvals`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ action: decodeURIComponent(fix), decision, detail: { machine: sel } }) }); extra(); };
-    document.querySelectorAll("[data-ok]").forEach((b) => (b.onclick = () => decide(b.dataset.ok, "approved")));
-    document.querySelectorAll("[data-no]").forEach((b) => (b.onclick = () => decide(b.dataset.no, "rejected")));
-  }
-}
 $("askb").onclick = async () => {
-  const r = await j(`/api/devices/${sel}/ask`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ q: $("q").value }) });
-  $("ans").innerHTML = `<div class="fade">${r.answer.split(" · ").map((x) => `<div>${x}</div>`).join("")}<div class="cite" style="margin-top:4px">cites ${r.facts.flatMap((f) => f.cites).slice(0, 4).map((h) => h.slice(0, 10)).join(" · ")}</div></div>`;
+  if (!$("q").value.trim()) return;
+  const r = await post(`/api/devices/${sel}/ask`, { q: $("q").value });
+  $("ans").innerHTML = r.answer.split(" · ").map((x) => { const i = x.indexOf(":"); return `<div class="fade"><span class="muted">${x.slice(0, i)}</span><span class="mono">${x.slice(i + 1).trim()}</span></div>`; }).join("") +
+    `<div class="cite">cites ${r.facts.flatMap((f) => f.cites).slice(0, 4).map((h) => h.slice(0, 10)).join(" · ")}</div>`;
 };
 $("q").onkeydown = (e) => e.key === "Enter" && $("askb").click();
+$("anchorNow").onclick = async () => { await post("/api/anchor"); refresh(); };
 $("seal").onclick = async () => {
-  const c = await j("/api/capsule", { method: "POST" });
-  $("capsule").innerHTML = `<span class="pill ok">Sealed</span> <span class="mono">${c.sha256.slice(0, 24)}…</span><div class="muted">signed by the Candor auditor key · anchor ${c.doc.latest_anchor?.root.slice(0, 12) || "–"}…</div>`;
+  const c = await post("/api/capsule");
+  $("capsule").innerHTML = `<span class="pill ok"><span class="dot"></span>Sealed</span><div class="hash" style="margin-top:6px">${c.sha256}</div><div class="muted" style="margin-top:4px">Signed by the Candor auditor key.</div>`;
 };
-$("anchorNow").onclick = async () => { await j("/api/anchor", { method: "POST" }); refresh(); };
-$("tamper").onclick = async () => { const r = await j(`/api/demo/tamper/${sel}`, { method: "POST" }); refresh(); if (r.tampered) $("cert").innerHTML = `<span class="pill bad">Insider halved the energy reading in record ${r.tampered.seq}</span>`; };
-$("restore").onclick = async () => { await j(`/api/demo/restore/${sel}`, { method: "POST" }); $("cert").innerHTML = ""; refresh(); };
+$("tamper").onclick = async () => { const r = await post(`/api/demo/tamper/${sel}`); $("tmsg").innerHTML = r.tampered ? `<span style="color:var(--bad)">Energy in record ${r.tampered.seq} halved (${r.tampered.old} → ${r.tampered.new} kWh).</span>` : ""; refresh(); };
+$("restore").onclick = async () => { await post(`/api/demo/restore/${sel}`); $("tmsg").innerHTML = ""; refresh(); };
 $("issue").onclick = async () => {
-  $("cert").innerHTML = `<span class="muted">Generating zero-knowledge proof…</span>`;
+  $("cert").innerHTML = `<span class="muted">Generating the zero-knowledge proof…</span>`;
   try {
-    const c = await j(`/api/devices/${sel}/certificate`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ threshold_kg_per_part: +$("thr").value }) });
+    const c = await post(`/api/devices/${sel}/certificate`, { threshold_kg_per_part: +$("thr").value });
     const url = `${location.origin}/verify/${c.id}`;
-    $("cert").innerHTML = `<div class="row" style="align-items:start"><div id="qr"></div><div style="flex:1"><span class="pill ok">ZK proof: ${c.zk.status}</span><p style="margin:8px 0">${c.claim}. Energy use and volumes stay private.</p><a href="${url}" target="_blank">${url}</a></div></div>`;
-    try { const q = qrcode(0, "M"); q.addData(url); q.make(); $("qr").innerHTML = q.createSvgTag({ cellSize: 4, margin: 2, scalable: true }); } catch (e) { console.warn("qr", e); }
-  } catch (e) { $("cert").innerHTML = `<span class="pill bad">Refused</span> <span class="small">${e.message}</span>`; }
+    $("cert").innerHTML = `<div class="row" style="align-items:start;flex-wrap:nowrap;gap:16px"><div id="qr"></div><div><span class="pill ok"><span class="dot"></span>Proof generated</span>
+      <p style="margin:8px 0">${c.claim}.</p><a href="${url}" target="_blank" class="mono small">${url.replace(/^https?:\/\//, "")}</a></div></div>`;
+    try { const q = qrcode(0, "M"); q.addData(url); q.make(); $("qr").innerHTML = q.createSvgTag({ cellSize: 4, margin: 1, scalable: true }); } catch {}
+  } catch (e) { $("cert").innerHTML = `<span class="pill bad">Refused</span><p class="small" style="margin-top:8px">${e.message}</p>`; }
 };
 $("speak").onclick = async () => {
   const b = await j(`/api/devices/${sel}/briefing`);
@@ -248,18 +338,8 @@ $("speak").onclick = async () => {
   const v = speechSynthesis.getVoices().find((v) => v.lang.startsWith("hi")); if (v) u.voice = v;
   speechSynthesis.cancel(); speechSynthesis.speak(u);
 };
-const meR = await fetch("/api/me");
-if (!meR.ok) location.href = "/login";
-const ME = await meR.json();
-if (ME.role === "bank") location.href = "/bank";
-$("fac").textContent = `${ME.factory?.name || ""} · ${ME.name || ME.email} (${ME.role})`;
-if (ME.role !== "owner") {   // operators run the floor; certificates, tampering demo and settings are owner-only
-  for (const id of ["issue", "tamper", "restore"]) $(id).closest(".card").style.display = "none";
-  $("a-cbam").closest(".card").style.display = "none";
-  for (const id of ["c-border", "c-approve", "c-capsule"]) $(id).style.display = "none";
-}
 $("out").onclick = async (e) => { e.preventDefault(); await fetch("/api/auth/logout", { method: "POST" }); location.href = "/login"; };
-refresh(true); setInterval(refresh, 6000); addEventListener("resize", () => refresh());
+refresh(); setInterval(refresh, 8000); addEventListener("resize", () => refresh());
 </script>
 </body>
 </html>

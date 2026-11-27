@@ -180,7 +180,8 @@ def devices(request: Request):
         out.append({"device_id": d["device_id"], "machine": d["machine"], "kind": d["kind"], "meta": d["meta"],
                     "records": ledger.head(d["device_id"])[0], "last_ts": s.get("last_ts"),
                     "health": f.get("health_now", {}).get("value"), "state": f.get("state_now", {}).get("value"),
-                    "faults": f.get("faults", {}).get("value", {}), "ttf": f.get("ttf", {}).get("value")})
+                    "faults": f.get("faults", {}).get("value", {}), "ttf": f.get("ttf", {}).get("value"),
+                    "spark": [round(p["health"], 1) for p in s.get("series", [])[-60::2]]})
     return out
 
 
