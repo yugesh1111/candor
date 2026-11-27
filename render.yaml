@@ -1,0 +1,20 @@
+# One-click deploy on Render: New → Blueprint → pick this repo.
+services:
+  - type: web
+    name: candor
+    runtime: docker
+    plan: free
+    healthCheckPath: /api/health
+    envVars:
+      - key: CANDOR_SESSION_SECRET
+        generateValue: true
+      - key: CANDOR_DEMO_LOGIN
+        value: "1"
+      - key: GOOGLE_CLIENT_ID      # Web client ID from Google Cloud Console → Credentials (not secret)
+        sync: false
+      - key: GEMINI_API_KEY        # optional: agents rewrite claims in plain language; numbers stay audited
+        sync: false
+      - key: WHATSAPP_TOKEN        # optional: night-shift guardian sends real WhatsApp messages
+        sync: false
+      - key: WHATSAPP_PHONE_ID
+        sync: false

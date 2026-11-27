@@ -1,18 +1,22 @@
 {
-  "name": "zk",
+  "name": "candor-zk",
   "version": "1.0.0",
-  "description": "",
+  "description": "Candor zero-knowledge circuits (carbon intensity, uptime)",
   "main": "index.js",
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "build:carbon": "circom2 carbon.circom --r1cs --wasm -o build",
+    "build:uptime": "circom2 uptime.circom --r1cs --wasm -o build/uptime"
   },
   "keywords": [],
   "author": "",
   "license": "ISC",
   "dependencies": {
+    "snarkjs": "^0.7.5"
+  },
+  "private": true,
+  "devDependencies": {
     "circom2": "^0.2.22",
     "circomlib": "^2.0.5",
-    "qrcode-generator": "^1.4.4",
-    "snarkjs": "^0.7.5"
+    "qrcode-generator": "^1.4.4"
   }
 }
