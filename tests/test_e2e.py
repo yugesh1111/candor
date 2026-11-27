@@ -291,11 +291,12 @@ def test_wave6_sensing_trust(c):
     sig = c.get("/api/devices/ref-room/signals").json()
     assert sig["rpm"]["latest"] == 742 and sig["oil_pct"]["latest"] == 63 and sig["mag_ut"]["latest"] == 51.2
     # 32 witness co-signing: ref-room witnesses vmc-03's head with its own key
+    before = c.get("/api/devices/vmc-03/witnesses").json()["witnessed_records"]
     head = c.get("/api/devices/vmc-03/head").json()["hash"]
     wsig = b64.b64encode(s.key.sign(wave6.witness_message(head))).decode()
     assert c.post("/api/witness", json={"target_hash": head, "witness_device": "ref-room", "sig": wsig, "evidence": {"audio_db": -41}}).status_code == 200
     assert c.post("/api/witness", json={"target_hash": head, "witness_device": "ref-room", "sig": "AAAA"}).status_code == 400
-    assert c.get("/api/devices/vmc-03/witnesses").json()["witnessed_records"] == 1
+    assert c.get("/api/devices/vmc-03/witnesses").json()["witnessed_records"] == before + 1
     # 33 attestation: challenge issued; a forged registration is rejected
     ch = c.get("/api/devices/vmc-03/attest/challenge").json()["challenge"]
     cd = b64.urlsafe_b64encode(json.dumps({"type": "webauthn.create", "challenge": "wrong", "origin": "http://testserver"}).encode()).decode()
