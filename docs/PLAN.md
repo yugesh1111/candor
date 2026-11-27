@@ -1,0 +1,31 @@
+# Candor — build plan (BUILD 2036, solo, closes Mon 30 Nov 2026)
+
+Track to lock: **Manufacturing Renaissance**.
+Deliverables: working prototype link, code repo, architecture, impact case, demo video.
+
+## Architecture
+```
+phone web app (sensor)  ─┐  signed readings (Ed25519, hash-chained)
+Linux edge daemon        ─┼──────────────►  FastAPI server  ── sqlite ledger
+                         ─┘                  │  Merkle anchor / proofs
+                                             │  agents (Gemini + rule fallback)
+                                             ▼
+                     dashboard · buyer verify page (verifies in browser) · watch alerts
+```
+Hashing rule: the client sends `body` as an exact JSON string. `hash = sha256(body)` and
+`sig = Ed25519(hash)`. The body contains `prev` (the previous hash), so the chain lives inside the
+signed bytes. No canonicalisation mismatches between JS and Python.
+
+## Priority order (cut from the bottom)
+1. Server ledger + signatures + chain verify + tamper demo  (#8 #9)
+2. Phone sensor web app: calibration, features, health, fault class, signing  (#1 #2 #3 #4 #5 #7)
+3. Dashboard + buyer verify page with in-browser verification + Merkle  (#10 #12)
+4. Agents: maintenance, CBAM, skeptic auditor, carbon per part, green-loan  (#14–#18)
+5. Machine passport, Hindi voice, cluster benchmark  (#13 #20 #21)
+6. Linux edge daemon  (#6)
+7. ZK carbon proof  (#11)
+8. Watch alerts  (#19)
+9. README "Judges: start here", architecture diagram, impact numbers, deploy (Render), video script
+
+## Log
+- 2026-11-28 01:05 IST — scaffold, plan, features written. Repo creation blocked in session; user creating `candor` on GitHub.
