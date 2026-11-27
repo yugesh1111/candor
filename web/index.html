@@ -22,8 +22,8 @@
 <body>
 <header class="top"><div class="wrap">
   <a href="/" class="brand">Candor<i>.</i></a>
-  <span class="muted small">Pithampur Forge Works · Indore</span>
-  <nav class="links"><a href="/" class="on">Floor</a><a href="/sensor">Phone sensor</a><a href="/watch">Watch</a><a id="navpass" href="#">Passport</a><a href="/docs">API</a></nav>
+  <span id="fac" class="muted small"></span>
+  <nav class="links"><a href="/" class="on">Floor</a><a href="/sensor">Phone sensor</a><a href="/watch">Watch</a><a id="navpass" href="#">Passport</a><a href="/settings" id="navset">Factory</a><a href="#" id="out">Sign out</a></nav>
 </div></header>
 
 <div class="wrap hero">
@@ -94,7 +94,7 @@
 
 <script type="module">
 const $ = (id) => document.getElementById(id);
-const j = (u, o) => fetch(u, o).then(async (r) => { const d = await r.json(); if (!r.ok) throw new Error(d.detail || d.error || r.status); return d; });
+const j = (u, o) => fetch(u, o).then(async (r) => { if (r.status === 401) { location.href = "/login"; throw new Error("sign in"); } const d = await r.json(); if (!r.ok) throw new Error(d.detail || d.error || r.status); return d; });
 const inr = (x) => "₹" + Math.round(x).toLocaleString("en-IN");
 const FAULT = { bearing: "Bearing wear", imbalance: "Imbalance", looseness: "Looseness" };
 const STATE = { run: "Running", idle: "Idling", off: "Off" };
@@ -185,6 +185,16 @@ $("speak").onclick = async () => {
   const v = speechSynthesis.getVoices().find((v) => v.lang.startsWith("hi")); if (v) u.voice = v;
   speechSynthesis.cancel(); speechSynthesis.speak(u);
 };
+const meR = await fetch("/api/me");
+if (!meR.ok) location.href = "/login";
+const ME = await meR.json();
+if (ME.role === "bank") location.href = "/bank";
+$("fac").textContent = `${ME.factory?.name || ""} · ${ME.name || ME.email} (${ME.role})`;
+if (ME.role !== "owner") {   // operators run the floor; certificates, tampering demo and settings are owner-only
+  for (const id of ["issue", "tamper", "restore"]) $(id).closest(".card").style.display = "none";
+  $("a-cbam").closest(".card").style.display = "none";
+}
+$("out").onclick = async (e) => { e.preventDefault(); await fetch("/api/auth/logout", { method: "POST" }); location.href = "/login"; };
 refresh(true); setInterval(refresh, 6000); addEventListener("resize", () => refresh());
 </script>
 </body>

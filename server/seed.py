@@ -24,7 +24,7 @@ def seed(ledger, hours: float = 3.0, dt: float = 15.0):
     start = time.time() - hours * 3600
     for i, (dev, name, prof, rated, idle, kind, extra) in enumerate(CLUSTER):
         signer = Signer(dev)
-        ledger.register(dev, signer.pubkey, name, kind, {"rated_kw": rated, "idle_kw": idle, "profile": prof, **extra})
+        ledger.register(dev, signer.pubkey, name, kind, {"rated_kw": rated, "idle_kw": idle, "profile": prof, "factory": "pfw", **extra})
         sim = MachineSim(prof, rated, idle, ticks, seed=100 + i)
         batch = []
         for t in range(ticks):

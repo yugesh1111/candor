@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Factory settings · Candor</title>
+<link rel="stylesheet" href="/static/candor.css">
+</head>
+<body>
+<header class="top"><div class="wrap">
+  <a href="/" class="brand">Candor<i>.</i></a><span id="fname" class="muted small"></span>
+  <nav class="links"><a href="/">Floor</a><a href="/sensor">Phone sensor</a><a href="/watch">Watch</a><a href="/settings" class="on">Factory</a><a href="#" id="out">Sign out</a></nav>
+</div></header>
+<div class="wrap grid g2" style="margin:24px auto 60px;align-items:start">
+  <div class="card">
+    <h3>Add people and machines</h3>
+    <p class="small muted" style="margin-top:0">Operators join with this code after signing in. Linux edge boxes use it too: <span class="mono">--invite CODE</span>.</p>
+    <div id="invite" class="display" style="font-size:48px;letter-spacing:.08em">––––––</div>
+    <div class="hr"></div>
+    <h3>Team</h3>
+    <table><thead><tr><th>Person</th><th>Role</th><th>Sign-in</th></tr></thead><tbody id="members"></tbody></table>
+  </div>
+  <div class="card">
+    <h3>Who can see your data</h3>
+    <p class="small muted" style="margin-top:0">Share your green-loan score with a lender. They see scores only, never raw readings, and you can revoke access at any time. Every grant is logged.</p>
+    <div class="row" style="flex-wrap:nowrap"><input id="grantee" placeholder="lender@bank.example"><button id="grant" class="primary">Share</button></div>
+    <table style="margin-top:12px"><thead><tr><th>Lender</th><th>Since</th><th></th></tr></thead><tbody id="consents"></tbody></table>
+  </div>
+</div>
+<script>
+const $ = (id) => document.getElementById(id);
+const j = (u, o) => fetch(u, o).then(async (r) => { if (r.status === 401) location.href = "/login?next=/settings"; const d = await r.json(); if (!r.ok) throw new Error(d.detail || r.status); return d; });
+function consents(list) {
+  $("consents").innerHTML = list.map((c) => `<tr><td>${c.grantee}</td><td class="small muted">${new Date(c.created * 1000).toLocaleDateString()}</td>
+    <td>${c.revoked ? '<span class="pill">revoked</span>' : `<button class="small danger" data-id="${c.id}">Revoke</button>`}</td></tr>`).join("") || `<tr><td colspan=3 class="muted small">Not shared with anyone.</td></tr>`;
+  document.querySelectorAll("[data-id]").forEach((b) => (b.onclick = async () => consents(await j("/api/consents/" + b.dataset.id, { method: "DELETE" }))));
+}
+(async () => {
+  const f = await j("/api/factory");
+  $("fname").textContent = `${f.name} · ${f.city}`;
+  $("invite").textContent = f.invite || "owner only";
+  $("members").innerHTML = f.members.map((m) => `<tr><td>${m.name || ""}<div class="small muted">${m.email}</div></td><td><span class="pill">${m.role}</span></td><td class="small muted">${m.provider}</td></tr>`).join("");
+  consents(f.consents);
+})();
+$("grant").onclick = async () => { try { consents(await j("/api/consents", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ grantee: $("grantee").value }) })); $("grantee").value = ""; } catch (e) { alert(e.message); } };
+$("out").onclick = async (e) => { e.preventDefault(); await fetch("/api/auth/logout", { method: "POST" }); location.href = "/login"; };
+</script>
+</body>
+</html>

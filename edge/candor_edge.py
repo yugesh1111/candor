@@ -132,6 +132,7 @@ def main():
     ap.add_argument("--rated-kw", type=float, default=7.5)
     ap.add_argument("--idle-kw", type=float, default=2.2)
     ap.add_argument("--interval", type=float, default=5.0)
+    ap.add_argument("--invite", help="factory invite code (from the owner's Factory page)")
     ap.add_argument("--home", default=str(Path.home() / ".candor"))
     a = ap.parse_args()
 
@@ -144,7 +145,7 @@ def main():
     client = httpx.Client(base_url=a.server, timeout=10)
 
     def sync_head():
-        client.post("/api/devices", json={"device_id": a.device, "pubkey": signer.pubkey, "machine": a.machine, "kind": "edge", "meta": meta})
+        client.post("/api/devices", json={"device_id": a.device, "pubkey": signer.pubkey, "machine": a.machine, "kind": "edge", "meta": meta, "invite": a.invite}).raise_for_status()
         if not queue.exists() or not queue.read_text().strip():
             h = client.get(f"/api/devices/{a.device}/head").json()
             signer.seq, signer.prev = h["seq"], h["hash"]

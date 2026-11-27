@@ -42,7 +42,9 @@ $("notify").onclick = async () => {
 };
 async function poll() {
   try {
-    const a = await (await fetch("/api/alerts")).json();
+    const res = await fetch("/api/alerts");
+    if (res.status === 401) { location.href = "/login?next=/watch"; return; }
+    const a = await res.json();
     const top = a[0];
     const sev = top ? top.severity : 0;
     $("face").className = "face s" + sev;

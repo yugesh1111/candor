@@ -1,0 +1,144 @@
+"""End-to-end API tests: every feature path, through real HTTP, with real signatures."""
+import os
+import sys
+import tempfile
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT))
+sys.path.insert(0, str(ROOT / "edge"))
+os.environ["CANDOR_DATA"] = tempfile.mkdtemp()
+os.environ["CANDOR_ANCHOR_EVERY_S"] = "3600"
+
+import pytest  # noqa: E402
+from fastapi.testclient import TestClient  # noqa: E402
+
+from candor_edge import Signer  # noqa: E402
+from server.app import app  # noqa: E402
+from server.ledger import merkle_proof, merkle_root, verify_merkle  # noqa: E402
+
+
+@pytest.fixture(scope="module")
+def c():
+    with TestClient(app) as client:
+        yield client
+
+
+def login(c, role):
+    c.cookies.clear()
+    r = c.post("/api/auth/demo", json={"role": role})
+    assert r.status_code == 200, r.text
+    return r.json()["user"]
+
+
+def test_merkle_roundtrip():
+    hs = [f"{i:064x}" for i in range(1, 12)]
+    root = merkle_root(hs)
+    for i, h in enumerate(hs):
+        assert verify_merkle(h, merkle_proof(hs, i), root)
+    assert not verify_merkle(hs[0], merkle_proof(hs, 1), root)
+
+
+def test_public_endpoints(c):
+    c.cookies.clear()
+    assert c.get("/api/health").json()["ok"]
+    assert c.get("/api/config").status_code == 200
+    assert c.get("/api/devices").status_code == 401           # factory data is private
+    assert c.get("/api/devices/cnc-07/passport").status_code == 200  # passport is public by design
+    for page in ["/", "/login", "/sensor", "/watch", "/settings", "/bank", "/passport/cnc-07", "/verify/x"]:
+        assert c.get(page).status_code == 200, page
+
+
+def test_owner_full_flow(c):
+    u = login(c, "owner")
+    assert u["factory"]["name"] == "Pithampur Forge Works"
+    devs = c.get("/api/devices").json()
+    assert len(devs) == 5
+    for d in devs:
+        did = d["device_id"]
+        assert c.get(f"/api/devices/{did}/chain").json()["ok"]
+        s = c.get(f"/api/devices/{did}/summary").json()
+        assert s["records"] > 100
+        for role in ("maintenance", "cbam"):
+            a = c.get(f"/api/devices/{did}/agents/{role}").json()
+            assert a["claims"] and all(x["verdict"] == "verified" for x in a["claims"]), a
+        assert c.get(f"/api/devices/{did}/briefing").json()["text"]
+        assert "score" in c.get(f"/api/devices/{did}/green").json()
+        assert "peers" in c.get(f"/api/devices/{did}/benchmark").json()
+        assert c.get(f"/api/devices/{did}/fixes").status_code == 200
+    assert c.get("/api/alerts").json()
+    f = c.get("/api/factory").json()
+    assert f["invite"] and len(f["members"]) >= 2
+
+
+def test_certificate_zk_and_proofs(c):
+    login(c, "owner")
+    cert = c.post("/api/devices/press-02/certificate", json={"threshold_kg_per_part": 0.5}).json()
+    assert cert["zk"]["status"] == "proved" and cert["zk"]["self_check"] is True
+    assert c.get(f"/api/certificates/{cert['id']}").json()["payload"] == cert["payload"]
+    head = c.get(f"/api/proof/{cert['records']['head']}").json()
+    assert verify_merkle(cert["records"]["head"], head["path"], head["anchor"]["root"])
+    # a false claim is refused, not issued
+    r = c.post("/api/devices/press-02/certificate", json={"threshold_kg_per_part": 0.01})
+    assert r.status_code == 422
+
+
+def test_tamper_is_caught_and_agents_flag_it(c):
+    login(c, "owner")
+    r = c.post("/api/demo/tamper/cnc-07").json()
+    assert r["chain"]["ok"] is False
+    a = c.get("/api/devices/cnc-07/agents/maintenance").json()
+    assert all(x["verdict"] == "mismatch" for x in a["claims"])
+    assert c.post("/api/demo/restore/cnc-07").json()["chain"]["ok"] is True
+
+
+def test_roles_and_consent(c):
+    login(c, "operator")
+    assert c.post("/api/devices/press-02/certificate", json={}).status_code == 403
+    assert c.post("/api/demo/tamper/cnc-07").status_code == 403
+    assert c.get("/api/devices").status_code == 200
+    login(c, "bank")
+    assert c.get("/api/devices/cnc-07/summary").status_code == 200   # consented factory
+    p = c.get("/api/bank/portfolio").json()
+    assert p and p[0]["machines"]
+    login(c, "owner")
+    cons = c.get("/api/factory").json()["consents"]
+    c.delete(f"/api/consents/{cons[0]['id']}")
+    login(c, "bank")
+    assert c.get("/api/bank/portfolio").json() == []
+    assert c.get("/api/devices/cnc-07/summary").status_code == 403
+    login(c, "owner")
+    c.post("/api/consents", json={"grantee": "bank@demo.candor"})
+
+
+def test_new_factory_isolated_and_device_signing(c):
+    c.cookies.clear()
+    # a brand-new owner (simulating a Google user) creates a factory
+    from server.app import auth
+    auth.upsert("newowner@example.com", "New Owner", "", "google")
+    from server.app import _login  # noqa
+    r = c.post("/api/auth/demo", json={"role": "owner"})  # get a valid session format, then swap user
+    c.cookies.clear()
+    tok = auth._sign({"email": "newowner@example.com", "exp": 9e12})
+    c.cookies.set("candor_session", tok)
+    me = c.post("/api/onboard", json={"mode": "create", "name": "Dewas Castings", "city": "Dewas"}).json()
+    assert me["role"] == "owner" and me["factory"]["name"] == "Dewas Castings"
+    assert c.get("/api/devices").json() == []   # cannot see the demo factory
+    assert c.get("/api/devices/cnc-07/summary").status_code == 403
+    # register a device and stream signed records
+    s = Signer("dewas-01")
+    assert c.post("/api/devices", json={"device_id": "dewas-01", "pubkey": s.pubkey, "machine": "Induction furnace", "kind": "edge"}).status_code == 200
+    batch = [s.sign({"health": 90, "score": 1, "state": "run", "fault": "none", "rms": .3, "kw": 50, "kwh": 0.07, "parts": 1, "src": "metered"}) for _ in range(20)]
+    assert c.post("/api/records", json=batch).status_code == 200
+    # replaying the same batch is idempotent (offline sync retries)
+    assert c.post("/api/records", json=batch).status_code == 200
+    # a forged record is rejected
+    bad = s.sign({"health": 99}); bad["sig"] = batch[0]["sig"]
+    assert c.post("/api/records", json=bad).status_code == 400
+    assert len(c.get("/api/devices").json()) == 1
+    # edge box joining by invite code
+    inv = c.get("/api/factory").json()["invite"]
+    c.cookies.clear()
+    s2 = Signer("dewas-02")
+    assert c.post("/api/devices", json={"device_id": "dewas-02", "pubkey": s2.pubkey, "machine": "Press", "kind": "edge", "invite": inv}).status_code == 200
+    assert c.post("/api/devices", json={"device_id": "dewas-03", "pubkey": s2.pubkey, "machine": "Press", "kind": "edge", "invite": "WRONG"}).status_code == 403

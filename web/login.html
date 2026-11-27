@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sign in · Candor</title>
+<link rel="stylesheet" href="/static/candor.css">
+<style>
+  .wrapl { max-width: 980px; margin: 0 auto; padding: 40px 16px; display: grid; grid-template-columns: 1.1fr 1fr; gap: 40px; align-items: center; min-height: 100vh; }
+  @media (max-width: 820px) { .wrapl { grid-template-columns: 1fr; padding-top: 24px; min-height: 0; } }
+  .who { display: grid; gap: 10px; margin-top: 22px; }
+  .who div { display: grid; grid-template-columns: 110px 1fr; gap: 10px; font-size: 14px; }
+  .who b { font-weight: 600; }
+  .roles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  .roles button { justify-content: center; flex-direction: column; gap: 2px; padding: 12px 6px; }
+  .roles small { color: var(--muted); font-weight: 400; font-size: 11px; }
+  .hidden { display: none !important; }
+  #gbtn { min-height: 44px; }
+</style>
+<script src="https://accounts.google.com/gsi/client" async defer></script>
+</head>
+<body>
+<div class="wrapl">
+  <div>
+    <a href="/" class="brand" style="font-size:40px">Candor<i>.</i></a>
+    <h1 class="display" style="font-size:48px;line-height:1.05;margin-top:12px">Keep selling to Europe.<br><i>Prove it with your machines.</i></h1>
+    <p class="muted">For export factories in Indore and Pithampur: a ₹5,000 phone on each machine predicts breakdowns and produces carbon certificates your EU buyer can verify for themselves.</p>
+    <div class="who">
+      <div><b>Owners</b><span class="muted">see every machine, the money at stake, and issue buyer certificates</span></div>
+      <div><b>Operators</b><span class="muted">put phones on machines, get watch alerts and Hindi briefings</span></div>
+      <div><b>Banks</b><span class="muted">see green-loan scores only for factories that shared them</span></div>
+      <div><b>EU buyers</b><span class="muted">no account: scan the certificate QR and verify</span></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <section id="signin">
+      <h2 class="display" style="font-size:30px">Sign in</h2>
+      <div id="gbtn" style="margin:16px 0"></div>
+      <p id="gnote" class="small muted"></p>
+      <div id="demo" class="hidden">
+        <div class="hr"></div>
+        <p class="small muted" style="margin-top:0">Judges: try any role on a demo factory with five machines and three hours of signed history.</p>
+        <div class="roles">
+          <button data-role="owner">Owner<small>full view</small></button>
+          <button data-role="operator">Operator<small>shop floor</small></button>
+          <button data-role="bank">Bank<small>green loans</small></button>
+        </div>
+      </div>
+    </section>
+
+    <section id="onboard" class="hidden">
+      <h2 class="display" style="font-size:30px">Welcome, <span id="uname"></span></h2>
+      <p class="small muted">How do you use Candor?</p>
+      <div class="grid" style="gap:14px">
+        <div class="card" style="padding:14px">
+          <b>I own or run a factory</b>
+          <div class="grid g2" style="gap:8px;margin-top:8px"><input id="fname" placeholder="Factory name"><input id="fcity" placeholder="City" value="Pithampur, Indore"></div>
+          <button id="create" class="primary" style="margin-top:8px">Create my factory</button>
+        </div>
+        <div class="card" style="padding:14px">
+          <b>I work on a factory floor</b>
+          <div class="row" style="margin-top:8px;flex-wrap:nowrap"><input id="invite" placeholder="Invite code from your owner" class="mono"><button id="join">Join</button></div>
+        </div>
+        <button id="asbank">I'm a lender (bank / NBFC)</button>
+        <p id="oerr" class="small" style="color:var(--bad)"></p>
+      </div>
+    </section>
+  </div>
+</div>
+<script>
+const $ = (id) => document.getElementById(id);
+const post = (u, b) => fetch(u, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(b || {}) })
+  .then(async (r) => { const d = await r.json(); if (!r.ok) throw new Error(d.detail || d.error || r.status); return d; });
+const next = new URLSearchParams(location.search).get("next");
+function go(u) {
+  if (u.role === "bank") return (location.href = "/bank");
+  location.href = next && next.startsWith("/") ? next : "/";
+}
+function onboard(u) { $("signin").classList.add("hidden"); $("onboard").classList.remove("hidden"); $("uname").textContent = (u.name || u.email).split(" ")[0]; }
+async function afterLogin(res) { if (res.needs_onboarding) onboard(res.user); else go(res.user); }
+
+(async () => {
+  const me = await fetch("/api/me");
+  if (me.ok) { const u = await me.json(); if (u.factory_id || u.role === "bank") return go(u); return onboard(u); }
+  const cfg = await (await fetch("/api/config")).json();
+  if (cfg.demo_login) $("demo").classList.remove("hidden");
+  if (!cfg.google_client_id) { $("gnote").textContent = "Google sign-in activates when GOOGLE_CLIENT_ID is set on the server."; return; }
+  const init = () => {
+    google.accounts.id.initialize({ client_id: cfg.google_client_id, callback: async (r) => {
+      try { await afterLogin(await post("/api/auth/google", { credential: r.credential })); } catch (e) { $("gnote").textContent = e.message; }
+    } });
+    google.accounts.id.renderButton($("gbtn"), { theme: "outline", size: "large", shape: "pill", text: "continue_with", width: 300 });
+  };
+  if (window.google?.accounts) init(); else window.addEventListener("load", () => (window.google ? init() : ($("gnote").textContent = "Couldn't load Google sign-in.")));
+})();
+
+document.querySelectorAll("[data-role]").forEach((b) => (b.onclick = async () => afterLogin(await post("/api/auth/demo", { role: b.dataset.role }))));
+$("create").onclick = async () => { try { go(await post("/api/onboard", { mode: "create", name: $("fname").value, city: $("fcity").value })); } catch (e) { $("oerr").textContent = e.message; } };
+$("join").onclick = async () => { try { go(await post("/api/onboard", { mode: "join", invite: $("invite").value })); } catch (e) { $("oerr").textContent = e.message; } };
+$("asbank").onclick = async () => { try { go(await post("/api/onboard", { mode: "bank" })); } catch (e) { $("oerr").textContent = e.message; } };
+</script>
+</body>
+</html>

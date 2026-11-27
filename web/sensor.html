@@ -120,7 +120,8 @@ async function register() {
   const r = await fetch("/api/devices", { method: "POST", headers: { "content-type": "application/json" },
     body: JSON.stringify({ device_id: deviceId, pubkey: key.pub, machine: cfg.machine, kind: "phone",
       meta: { rated_kw: cfg.rated, idle_kw: cfg.idle } }) });
-  if (!r.ok) throw new Error((await r.json()).error || r.status);
+  if (r.status === 401) { location.href = "/login?next=/sensor"; throw new Error("sign in first"); }
+  if (!r.ok) { const e = await r.json(); throw new Error(e.detail || e.error || r.status); }
   const j = await r.json();
   const q = (await kvGet("queue:" + deviceId)) || [];
   if (!q.length) { seq = j.head.seq; prev = j.head.hash; }  // continue the chain where the server has it
@@ -136,7 +137,7 @@ $("go").onclick = async () => {
     key = await deviceKey(deviceId);
     $("keyinfo").textContent = `Ed25519 key (${key.kind}) · public ${key.pub.slice(0, 16)}…`;
     const st = (await kvGet("chain:" + deviceId)); if (st) { seq = st.seq; prev = st.prev; }
-    try { await register(); } catch (e) { console.warn("offline start", e); }
+    try { await register(); } catch (e) { if (navigator.onLine && !/fetch/i.test(e.message)) throw e; console.warn("offline start", e); }
     await startSensors();
     const base = await kvGet("baseline:" + deviceId);
     if (base) { baseline = base; showLive(); } else startCalibration();

@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Green-loan desk · Candor</title>
+<link rel="stylesheet" href="/static/candor.css">
+<style>.meter{height:6px;background:var(--line);border-radius:3px;overflow:hidden}.meter>div{height:100%;background:var(--accent)}</style>
+</head>
+<body>
+<header class="top"><div class="wrap">
+  <a href="/" class="brand">Candor<i>.</i></a><span class="muted small">Green-loan desk</span>
+  <nav class="links"><span id="who" class="muted"></span><a href="#" id="out">Sign out</a></nav>
+</div></header>
+<div class="wrap" style="margin:28px auto 60px">
+  <h1 class="display" style="font-size:40px">Factories that shared their record with you</h1>
+  <p class="muted" style="max-width:720px">Each score is computed from signed, publicly anchored machine records, not from documents the borrower uploaded. You see scores only; raw production data stays with the factory, which can revoke access at any time.</p>
+  <div id="list" class="grid" style="margin-top:16px"></div>
+</div>
+<script>
+const $ = (id) => document.getElementById(id);
+(async () => {
+  const me = await fetch("/api/me"); if (!me.ok) return (location.href = "/login?next=/bank");
+  const u = await me.json(); $("who").textContent = u.name || u.email;
+  const r = await fetch("/api/bank/portfolio"); const list = await r.json();
+  if (!r.ok) { $("list").innerHTML = `<div class="card">${list.detail}</div>`; return; }
+  $("list").innerHTML = list.map((f) => `<div class="card"><div class="row between"><div><h2 class="display" style="font-size:30px">${f.factory.name}</h2><div class="small muted">${f.factory.city} · ${f.machines.length} machines on record</div></div>
+    <div style="text-align:right"><div class="display" style="font-size:48px">${f.score}<span class="muted" style="font-size:18px"> / 100</span></div><span class="pill ${f.score >= 75 ? "ok" : f.score >= 50 ? "warn" : "bad"}">${f.score >= 75 ? "Eligible: green-loan rate" : f.score >= 50 ? "Eligible with conditions" : "Not yet eligible"}</span></div></div>
+    <table style="margin-top:12px"><thead><tr><th>Machine</th><th>Score</th><th>Breakdown</th></tr></thead><tbody>${f.machines.map((m) => `<tr><td>${m.machine}<div class="small"><a href="/passport/${m.device}">passport →</a></div></td><td class="display" style="font-size:24px">${m.score}</td>
+    <td class="small">${m.parts.map((p) => `<div>${p.item} <span class="muted">${p.points}/${p.max}</span><div class="meter"><div style="width:${100 * p.points / p.max}%"></div></div></div>`).join("")}</td></tr>`).join("")}</tbody></table></div>`).join("")
+    || `<div class="card muted">No factory has shared its record with you yet.</div>`;
+})();
+$("out").onclick = async (e) => { e.preventDefault(); await fetch("/api/auth/logout", { method: "POST" }); location.href = "/login"; };
+</script>
+</body>
+</html>

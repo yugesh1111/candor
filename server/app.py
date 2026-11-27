@@ -13,12 +13,12 @@ from pathlib import Path
 
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
-from fastapi import Body, FastAPI, HTTPException
-from fastapi.responses import FileResponse, JSONResponse
+from fastapi import Body, FastAPI, HTTPException, Request, Response
+from fastapi.responses import FileResponse, JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
-from . import agents, analytics, zk
+from . import agents, analytics, auth as authmod, zk
 from .ledger import Ledger, LedgerError
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -28,6 +28,8 @@ DATA.mkdir(exist_ok=True)
 ANCHOR_EVERY_S = int(os.environ.get("CANDOR_ANCHOR_EVERY_S", "60"))
 
 ledger = Ledger(str(DATA / "candor.db"))
+auth = authmod.Auth(ledger, DATA)
+DEMO_FACTORY = "pfw"
 _tamper_backup: dict[str, tuple[str, str]] = {}
 
 
@@ -59,6 +61,7 @@ async def lifespan(_):
     if os.environ.get("CANDOR_SEED", "1") == "1" and not ledger.devices():
         from .seed import seed
         seed(ledger)
+    _seed_accounts()
     task = asyncio.create_task(_anchor_loop())
     yield
     task.cancel()
@@ -72,8 +75,34 @@ async def _ledger_err(_, e: LedgerError):
     return JSONResponse({"error": str(e)}, status_code=400)
 
 
+def _seed_accounts():
+    """Demo factory and one demo account per role, so judges can try every view without Google."""
+    auth.create_factory("Pithampur Forge Works", "Pithampur, Indore", DEMO_FACTORY)
+    for email, name, role in [("owner@demo.candor", "Demo Owner", "owner"), ("operator@demo.candor", "Demo Operator", "operator"),
+                              ("bank@demo.candor", "Demo Bank (green-loan desk)", "bank")]:
+        if not auth.user(email):
+            auth.upsert(email, name, "", "demo")
+            auth.set_role(email, role, DEMO_FACTORY if role != "bank" else None)
+    if not auth.shared_with("bank@demo.candor"):
+        auth.grant(DEMO_FACTORY, "bank@demo.candor")
+
+
+def _factories_for(u: dict) -> list[str]:
+    if u["role"] == "bank":
+        return auth.shared_with(u["email"])
+    return [u["factory_id"]] if u["factory_id"] else []
+
+
+def _access(request: Request, device_id: str, *roles: str) -> dict:
+    u = auth.require(request, *roles)
+    d = _dev(device_id)
+    if d["meta"].get("factory") not in _factories_for(u):
+        raise HTTPException(403, "this machine belongs to another factory")
+    return u
+
+
 # ---------------------------------------------------------------- pages
-PAGES = {"/": "index.html", "/sensor": "sensor.html", "/watch": "watch.html", "/benchmark": "index.html"}
+PAGES = {"/": "index.html", "/sensor": "sensor.html", "/watch": "watch.html", "/login": "login.html", "/bank": "bank.html", "/settings": "settings.html"}
 for route, page in PAGES.items():
     app.add_api_route(route, (lambda p=page: FileResponse(WEB / p)), methods=["GET"], include_in_schema=False)
 
@@ -112,19 +141,37 @@ class Register(BaseModel):
     machine: str
     kind: str = "phone"
     meta: dict = {}
+    invite: str | None = None   # edge boxes join a factory with its invite code instead of a browser session
 
 
 @app.post("/api/devices")
-def register(r: Register):
-    ledger.register(r.device_id, r.pubkey, r.machine, r.kind, r.meta)
+def register(r: Register, request: Request):
+    if r.invite:
+        f = auth.by_invite(r.invite)
+        if not f:
+            raise HTTPException(403, "invalid factory invite code")
+        fid = f["id"]
+    else:
+        u = auth.require(request, "owner", "operator")
+        if not u["factory_id"]:
+            raise HTTPException(400, "join or create a factory first")
+        fid = u["factory_id"]
+    existing = ledger.device(r.device_id)
+    if existing and existing["meta"].get("factory") not in (None, fid):
+        raise HTTPException(403, "device id already used by another factory")
+    ledger.register(r.device_id, r.pubkey, r.machine, r.kind, {**r.meta, "factory": fid})
     seq, h = ledger.head(r.device_id)
     return {"ok": True, "head": {"seq": seq, "hash": h}}
 
 
 @app.get("/api/devices")
-def devices():
+def devices(request: Request):
+    u = auth.require(request)
+    mine = set(_factories_for(u))
     out = []
     for d in ledger.devices():
+        if d["meta"].get("factory") not in mine:
+            continue
         s = analytics.summarize(d, ledger.records(d["device_id"], limit=300))
         f = s.get("facts", {})
         out.append({"device_id": d["device_id"], "machine": d["machine"], "kind": d["kind"], "meta": d["meta"],
@@ -163,7 +210,8 @@ def records(device_id: str, since: int = 0, limit: int = 2000):
 
 
 @app.get("/api/devices/{device_id}/summary")
-def summary(device_id: str):
+def summary(device_id: str, request: Request):
+    _access(request, device_id)
     return _summary(device_id)
 
 
@@ -193,34 +241,40 @@ def proof(h: str):
 
 # ---------------------------------------------------------------- agents & insights
 @app.get("/api/devices/{device_id}/agents/{role}")
-def agent(device_id: str, role: str):
+def agent(device_id: str, role: str, request: Request):
+    _access(request, device_id, "owner", "operator")
     if role not in ("maintenance", "cbam"):
         raise HTTPException(404, "role must be maintenance or cbam")
     return agents.run(role, _summary(device_id), ledger, device_id)
 
 
 @app.get("/api/devices/{device_id}/briefing")
-def briefing(device_id: str):
+def briefing(device_id: str, request: Request):
+    _access(request, device_id)
     return {"lang": "hi-IN", "text": agents.hindi_briefing(_summary(device_id))}
 
 
 @app.get("/api/devices/{device_id}/fixes")
-def fixes(device_id: str):
+def fixes(device_id: str, request: Request):
+    _access(request, device_id, "owner", "operator")
     return analytics.fix_plan(_summary(device_id))
 
 
 @app.get("/api/devices/{device_id}/cbam")
-def cbam(device_id: str):
+def cbam(device_id: str, request: Request):
+    _access(request, device_id, "owner")
     return analytics.cbam(_summary(device_id))
 
 
 @app.get("/api/devices/{device_id}/green")
-def green(device_id: str):
+def green(device_id: str, request: Request):
+    _access(request, device_id)
     return analytics.green_loan_score(_summary(device_id), ledger.verify_chain(device_id).ok, _anchored_share(device_id))
 
 
 @app.get("/api/devices/{device_id}/benchmark")
-def bench(device_id: str):
+def bench(device_id: str, request: Request):
+    _access(request, device_id)
     sums = [analytics.summarize(d, ledger.records(d["device_id"], limit=2000)) for d in ledger.devices()]
     return analytics.benchmark(sums, device_id)
 
@@ -233,10 +287,14 @@ def passport(device_id: str):
 
 
 @app.get("/api/alerts")
-def alerts(since: float = 0):
+def alerts(request: Request, since: float = 0):
     """Feed for the watch (#19). Severity drives the haptic pattern."""
+    u = auth.require(request)
+    mine = set(_factories_for(u))
     out = []
     for d in ledger.devices():
+        if d["meta"].get("factory") not in mine:
+            continue
         s = analytics.summarize(d, ledger.records(d["device_id"], limit=120))
         if s.get("empty") or s["last_ts"] <= since:
             continue
@@ -259,7 +317,8 @@ class CertReq(BaseModel):
 
 
 @app.post("/api/devices/{device_id}/certificate")
-def certificate(device_id: str, req: CertReq):
+def certificate(device_id: str, req: CertReq, request: Request):
+    _access(request, device_id, "owner")
     d = _dev(device_id)
     ledger.anchor()  # seal everything up to now so the buyer can check inclusion
     recs = ledger.records(device_id, limit=5000)
@@ -308,7 +367,8 @@ def issuer():
 
 # ---------------------------------------------------------------- live tamper demo (#9)
 @app.post("/api/demo/tamper/{device_id}")
-def tamper(device_id: str):
+def tamper(device_id: str, request: Request):
+    _access(request, device_id, "owner")
     rows = ledger.records(device_id, limit=50)
     if not rows:
         raise HTTPException(400, "no records")
@@ -319,12 +379,140 @@ def tamper(device_id: str):
 
 
 @app.post("/api/demo/restore/{device_id}")
-def restore(device_id: str):
+def restore(device_id: str, request: Request):
+    _access(request, device_id, "owner")
     b = _tamper_backup.pop(device_id, None)
     if b:
         with ledger.lock, ledger.db:
             ledger.db.execute("UPDATE records SET body=? WHERE hash=?", (b[1], b[0]))
     return {"chain": ledger.verify_chain(device_id).__dict__}
+
+
+# ---------------------------------------------------------------- accounts
+@app.get("/api/config")
+def config():
+    return {"google_client_id": authmod.GOOGLE_CLIENT_ID, "demo_login": authmod.DEMO}
+
+
+@app.get("/api/me")
+def me(request: Request):
+    u = auth.current(request)
+    if not u:
+        raise HTTPException(401, "not signed in")
+    return u
+
+
+def _login(resp: Response, request: Request, email: str):
+    auth.set_session(resp, email, secure=request.url.scheme == "https")
+
+
+class GoogleLogin(BaseModel):
+    credential: str
+
+
+@app.post("/api/auth/google")
+async def login_google(body: GoogleLogin, request: Request, response: Response):
+    info = await authmod.verify_google(body.credential)
+    u = auth.upsert(info["email"], info["name"], info["picture"], "google")
+    _login(response, request, u["email"])
+    return {"user": auth.user(u["email"]), "needs_onboarding": not u["factory_id"] and u["role"] != "bank"}
+
+
+class DemoLogin(BaseModel):
+    role: str = "owner"
+
+
+@app.post("/api/auth/demo")
+def login_demo(body: DemoLogin, request: Request, response: Response):
+    if not authmod.DEMO:
+        raise HTTPException(403, "demo login disabled")
+    if body.role not in authmod.ROLES:
+        raise HTTPException(400, "unknown role")
+    email = f"{body.role}@demo.candor"
+    _login(response, request, email)
+    return {"user": auth.user(email), "needs_onboarding": False}
+
+
+@app.post("/api/auth/logout")
+def logout(response: Response):
+    response.delete_cookie(authmod.COOKIE)
+    return {"ok": True}
+
+
+class Onboard(BaseModel):
+    mode: str                 # create | join | bank
+    name: str = ""
+    city: str = "Indore"
+    invite: str = ""
+
+
+@app.post("/api/onboard")
+def onboard(o: Onboard, request: Request):
+    u = auth.require(request)
+    if o.mode == "create":
+        if not o.name.strip():
+            raise HTTPException(400, "factory name required")
+        f = auth.create_factory(o.name.strip(), o.city.strip() or "Indore")
+        auth.set_role(u["email"], "owner", f["id"])
+    elif o.mode == "join":
+        f = auth.by_invite(o.invite)
+        if not f:
+            raise HTTPException(404, "no factory with that invite code")
+        auth.set_role(u["email"], "operator", f["id"])
+    elif o.mode == "bank":
+        auth.set_role(u["email"], "bank", None)
+    else:
+        raise HTTPException(400, "mode must be create, join or bank")
+    return auth.user(u["email"])
+
+
+@app.get("/api/factory")
+def factory(request: Request):
+    u = auth.require(request, "owner", "operator")
+    f = auth.factory(u["factory_id"])
+    members = [dict(r) for r in ledger.db.execute("SELECT email,name,role,provider,last_login FROM users WHERE factory_id=?", (f["id"],))]
+    return {**f, "invite": f["invite"] if u["role"] == "owner" else None, "members": members,
+            "consents": auth.consents(f["id"]) if u["role"] == "owner" else []}
+
+
+class Grant(BaseModel):
+    grantee: str
+    scope: str = "green_loan"
+
+
+@app.post("/api/consents")
+def grant(g: Grant, request: Request):
+    u = auth.require(request, "owner")
+    if "@" not in g.grantee:
+        raise HTTPException(400, "grantee must be an email")
+    auth.grant(u["factory_id"], g.grantee, g.scope)
+    return auth.consents(u["factory_id"])
+
+
+@app.delete("/api/consents/{cid}")
+def revoke(cid: int, request: Request):
+    u = auth.require(request, "owner")
+    auth.revoke(cid, u["factory_id"])
+    return auth.consents(u["factory_id"])
+
+
+@app.get("/api/bank/portfolio")
+def portfolio(request: Request):
+    """Green-loan view for a lender: only factories that granted consent, only the scores."""
+    u = auth.require(request, "bank")
+    out = []
+    for fid in auth.shared_with(u["email"]):
+        f = auth.factory(fid)
+        machines = []
+        for d in ledger.devices():
+            if d["meta"].get("factory") != fid:
+                continue
+            s = _summary(d["device_id"])
+            g = analytics.green_loan_score(s, ledger.verify_chain(d["device_id"]).ok, _anchored_share(d["device_id"]))
+            machines.append({"machine": d["machine"], "device": d["device_id"], "score": g["score"], "parts": g["parts"]})
+        avg = round(sum(m["score"] for m in machines) / len(machines)) if machines else 0
+        out.append({"factory": f, "score": avg, "machines": machines})
+    return out
 
 
 @app.get("/api/health")
