@@ -1,78 +1,49 @@
-# Candor: pitch, impact case and 3-minute demo script
+# Candor: pitch, demo script and judge Q&A (v2)
 
 ## One line
-**Candor keeps Indore's small exporters selling to Europe.** A ₹5,000 phone on each old machine predicts breakdowns and produces carbon certificates the EU buyer can verify for themselves.
+**Existing factory systems monitor machines. Carbon platforms calculate emissions. Candor connects the two through a tamper-evident production evidence layer**, so a small manufacturer can show a buyer exactly where a product-level claim came from, and the buyer can check it.
 
-## The problem (the customer's words, not ours)
-*"My buyer in Germany wants emissions per part. I have a 1994 lathe and an electricity bill."*
+## The problem
+A small machining or casting unit in Indore selling to Europe has:
+- machine health nobody tracks, and breakdowns that arrive unannounced
+- electricity bills in a folder, material invoices in accounting software, output and scrap in Excel
+- an exporter who must assemble product-level emissions evidence months later for an EU buyer
 
-1. **Breakdowns without warning.** Unplanned stops cost a mid-size unit thousands of rupees an hour. Sensor kits from global vendors are priced for big plants, so MSMEs run blind.
-2. **The EU's carbon border tax (CBAM) is in its definitive phase from 2026.** Importers of covered goods such as iron, steel and aluminium pay for the emissions embedded in what they buy. If the supplier can't provide *verified* data, the importer falls back to default values set deliberately high. Suppliers who can prove their numbers become cheaper to buy from. Those who can't risk losing the order.
-3. **Nobody trusts self-reported data,** and they shouldn't. A spreadsheet can say anything.
+Since CBAM's definitive period began in 2026, an EU importer of covered goods either uses default values or reports actual emissions, which an accredited verifier must verify. Either way, the importer needs a supplier who can show where the numbers came from.
 
-## The insight
-Don't ask anyone to trust the factory, or us. **Make the machine the witness.** Sign every reading where it is measured, chain the readings, seal them publicly, and prove claims about them with zero-knowledge proofs, so the buyer learns that a claim is true and nothing else.
+## What's different
+| Others | Candor |
+|---|---|
+| Condition monitoring (IIT-M WCTE, CMTI IIoT) watches machines | Every machine reading is tied to a **production batch** and becomes evidence |
+| Carbon calculators (CarbonPass, Sustano) work from bills after the fact | Emissions are attributed **per batch** from signed machine, meter and material events at the source |
+| Records can be edited quietly | Every event is signed and chained. An **adversarial auditor** looks for tampering, replay, gaps, backdating, missing lineage, stale calibration and energy that doesn't reconcile |
+| Buyers get a PDF | Buyers get a **passport** they re-verify in their own browser, with provenance, completeness and verifier status, and claims **withheld** when evidence fails |
 
-## What Candor does
-**Sense** (no new hardware):
-- an old phone clamped to the machine (sound + vibration)
-- a 20-second baseline learned per machine
-- fault class and time to failure
-- idle burn in rupees
-- a ₹600 CT clamp on a Linux box when metered energy is needed
-
-**Prove:**
-- Ed25519 on the device, a hash chain, and Merkle anchoring with a Bitcoin timestamp
-- Groth16 proofs for carbon intensity and uptime
-- W3C Verifiable Credentials
-- an offline certificate
-- neighbouring machines co-signing what they heard
-
-**Decide:**
-- agents for maintenance, CBAM, root cause and spare parts
-- a skeptic auditor that re-derives every number an agent states from the signed records
-- every action needs a person's sign-off, and those sign-offs are hash-chained too
-
-**Reach:**
-- Hindi, Marathi and Malwi voice; watch haptics; SMS for feature phones; WhatsApp night alerts
-- green-loan, insurance and warranty files built from evidence
-
-## Impact case (demo factory: Pithampur Forge Works, 5 machines)
-All figures come from the app's own computations on the demo's signed data. Assumptions are listed in the app and can be changed per factory.
-
-| | Per year | Basis |
+## The demo (3 minutes, all on the home page, no sign-in)
+| Time | Do | Say |
 |---|---|---|
-| Electricity lost to idling, found | **₹1.35 lakh** | observed idle share × tariff × 2 shifts × 300 days |
-| Moving peak-hour load into solar hours | **₹2.25 lakh** | illustrative MP time-of-day tariff shape |
-| One bearing failure caught early (CNC Lathe 07) | **₹61,000 net** | ₹20,000 planned fix vs ₹81,000 breakdown |
-| Buyer's CBAM bill: verified data vs EU defaults | **₹35.7 lakh lower for the buyer** | €75/t, ₹90/€, illustrative default 0.45 t/t. This is the supplier's edge in winning and keeping orders |
-| Green-loan readiness | **75–91 / 100** | eligible for sustainability-linked rates (illustrative offers) |
+| 0:00 | Home page, provenance chips | "A virtual machining unit in Indore. The machine signals are real (NASA milling experiments) and so is the plant meter (a real steel plant's load). The factory itself is synthetic, and every number says which is which." |
+| 0:20 | Press **Play shift** (1 h/s) | "Every machine reading, meter reading and operator action becomes a signed event." Point to the evidence stream. |
+| 0:45 | Pause near 10:53 | "Candor flags an abnormal operating condition on CNC-01, against that machine's own baseline. The operator defers the tool change." |
+| 1:05 | Skip to end → Batch table | "The next batch ran on a worn tool: **57% more energy per good unit, scrap from 4 to 19**. Maintenance, energy and carbon in one record." |
+| 1:25 | Open **B-0248 passport** → *Re-verify every record* | "The buyer's browser re-checks every hash and signature. It doesn't trust us. Calculated, evidence checked, then a verifier can sign." |
+| 1:55 | Back → **The dishonest operator** | "Now I cheat: I change the signed scrap count from 18 to 5." The integrity check fails and B-0250 is quarantined. |
+| 2:15 | Open **B-0250 passport** → re-verify | "The claim is withheld. The buyer's browser finds exactly which record was altered. The other batches are untouched, and history is never rewritten." |
+| 2:35 | Click **The replayed machine** and **The suspicious bill** | "Replay rejected. Energy discrepancy flagged for investigation, not called fraud." |
+| 2:50 | Evaluation panel | "Our anomaly score tracks measured tool wear with a median ρ of 0.89 across 14 cases, and we show the two weak cases too." |
 
-**For the cluster:** Pithampur and the Indore–Dewas belt have hundreds of engineering MSMEs. A shared, anonymised carbon map gives the industrial authority and the pollution board aggregate data without forcing any unit to disclose its secrets.
+## Judge Q&A
+| Question | Answer |
+|---|---|
+| How do you know sensor data is real? | In the Twin, it's real measured data from public experiments, replayed. In a factory, the key lives on the sensor node, with monotonic counters, firmware identity, calibration records and cross-checks (machine energy vs plant meter). A signature alone never proves physical truth. |
+| What if the owner edits the data? | Edits break the signature and the chain. The batch is quarantined, its claim withheld, and the buyer's browser shows the exact record. |
+| Does the ZK proof make the number correct? | No. It proves a computation over committed inputs while hiding them. Physical correctness comes from the checks above and independent verification. |
+| Is this a CBAM certificate? | No. It's an evidence and calculation package for the importer's CBAM process. Actual emissions must be verified by an accredited verifier, which is the third status in our ladder. |
+| Why not an existing carbon tool? | They start from bills. Candor starts from machine and batch events, so the number can be traced back to what physically happened. |
+| Why would an MSME pay? | Per-batch energy and scrap visibility (here, +57% energy per unit from one deferred tool change) and less effort to answer buyers. Pricing and pilot are next steps, not claims. |
+| What's real here? | Signatures, chains, Merkle anchoring, the auditor, the attribution maths, the NASA and UCI data replay, and the wear evaluation. Synthetic: the factory, orders, lots, output and calibration certificates. |
 
-## Business model
-- **Factory:** ₹999 per machine per month, which is less than one hour of downtime.
-- **Exporters:** per verified certificate.
-- **Banks, insurers, OEMs:** pay per verified dossier (green loans, breakdown cover, warranty claims).
-- **Network effect:** every machine on Candor improves the federated fault model and the cluster benchmark for everyone.
-
-## Why now
-CBAM's definitive phase started in 2026, and Indian exporters need verified embedded-emissions data now. Old Android phones are everywhere. WebCrypto Ed25519 and browser-side ZK verification now run on a ₹5,000 phone.
-
-## Why us / why it wins
-Most entries will be a copilot on a chat window. Candor:
-- has physical sensing working live on stage
-- uses cryptography that turns data into evidence
-- targets a real regulation with a deadline
-- is built around a specific customer in Indore
-
-## 3-minute demo script
-| Time | On screen | Say |
-|---|---|---|
-| 0:00 | Phone on a running fan / motor, `/sensor` | "This is a ₹5,000 phone. It just learned this machine's healthy sound in 20 seconds." |
-| 0:20 | Tap the fan housing: health drops, watch buzzes | "Something's wrong. The operator's watch tells them, in Hindi." Play the spoken briefing. |
-| 0:45 | Dashboard, CNC Lathe 07, Agents tab | "Agents turn it into money: replace the bearing now for ₹20,000, or lose ₹81,000. Every number here is *Verified*: the auditor re-computed it from signed records." |
-| 1:20 | Carbon & buyers → Issue → scan QR on a second phone | "The German buyer scans this. Four checks run in *their* browser: our signature, the machine's signature, the public log, and a zero-knowledge proof that emissions per part are under the limit. They never see our energy bill." |
-| 2:00 | Integrity → "Edit one reading, as a dishonest insider would" | "Now I cheat." Everything turns red, and the agents' claims flip to *Mismatch*. "You can't fake this, not even the owner, not even us." Restore. |
-| 2:30 | Money tab, Cluster page | "Cheaper loans, insurance, warranty claims, and a carbon map for all of Pithampur, built from evidence." |
-| 2:50 | 2036 capsule → Seal | "We sealed today's record into the 2036 capsule. In 2036 it will still verify." |
+## Next steps (roadmap, not claims)
+1. A pilot with one Indore unit on one machine: sensor node (vibration, temperature, current) + energy meter + batch QR at the operator terminal.
+2. Partner with an accredited verifier for the verification step.
+3. Bill and invoice extraction to auto-link material lots.
