@@ -1,6 +1,6 @@
 # Candor launch film: the AI-voiced cut
 
-> **Superseded by the v3 film** (4:48, with the Supplier Room, Machine Doctor, Candor Mini, camera witness and light/dark mode): `docs/media/Candor_launch_v3.mp4`, script in [`LAUNCH_V3_SCRIPT.md`](LAUNCH_V3_SCRIPT.md). This page describes the v2 cut that is on YouTube at https://youtu.be/OQysD1klWu4.
+> **Superseded by the v3 film** (https://youtu.be/OeZDZ35YCwk, 4:48, with the Supplier Room, Machine Doctor, Candor Mini, camera witness and light/dark mode): `docs/media/Candor_launch_v3.mp4`, script in [`LAUNCH_V3_SCRIPT.md`](LAUNCH_V3_SCRIPT.md). This page describes the v2 cut that is on YouTube at https://youtu.be/OQysD1klWu4.
 
 **File (v2):** `Candor_launch_AI_voice.mp4` (4:09.6, 1080p, stereo, about −14 LUFS for YouTube), kept in git history.
 

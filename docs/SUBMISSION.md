@@ -4,9 +4,9 @@
 
 **Challenges:** Manufacturing Renaissance
 
-**Prototype Brief** (965/1024 characters)
+**Prototype Brief** (942/1024 characters)
 ```
-Candor is a factory evidence layer for Indian MSME exporters. A ₹5k phone per machine, a clamp meter per plant and operator scans sign (Ed25519) and hash-chain every reading, camera frame and meeting promise where it happens. For the buyer, the Supplier Room shows a live credibility score from seven signed parts, orders counting only verified output, promises checked against what happened, financial health with a stress test, a what-if for breakdowns, and batch passports verified in the browser. For the owner, the Machine Doctor shows which part wears out next, its fault history vs the cluster, fix-now vs breakdown cost, cheaper market parts and upgrades that pay back. Candor Mini, a 77,843-parameter model we trained, answers in English, Hindi or Hinglish from signed records only. An auditor (10 checks) catches tampering: edit one record and the buyer's score drops 70 to 59, live. Demo data is synthetic or replayed (NASA, UCI). Not a CBAM certificate.
+A buyer in Europe asks a small Indian factory one question: prove it. Today the proof is scattered across machine logs, power bills and spreadsheets, and none of it is signed. With Candor, a ₹5,000 phone on each machine, a clamp meter per plant and the operator's scans sign every reading, camera frame and meeting promise the moment it happens, chained to the one before. From that record, the owner's Machine Doctor shows which part will fail next, what a breakdown would cost and where to buy the part cheaper. The buyer's Supplier Room shows a live credibility score, real order progress, which promises were kept and the supplier's financial health. Candor Mini, a small model we trained ourselves, answers in English, Hindi or Hinglish from the signed record only. If anyone edits a record, the auditor catches it and the buyer's score drops within seconds. The demo factory is synthetic; its machine signals are real NASA and UCI data.
 ```
 
 **What is the tech stack being used in your solution?** (946/1024 characters)
@@ -21,9 +21,8 @@ https://github.com/yugesh1111/candor
 
 **Demo Video Link**
 ```
-https://youtu.be/OQysD1klWu4
+https://youtu.be/OeZDZ35YCwk
 ```
-(This is the v2 film. Upload the v3 film, `docs/media/Candor_launch_v3.mp4`, using the title and description in `docs/YOUTUBE.md`, then paste its new link here.)
 
 **Deployed Link**
 ```
@@ -43,7 +42,7 @@ https://candor-build2036.onrender.com
 | Live prototype | https://candor-build2036.onrender.com (home page = Factory Twin, no sign-in) · Supplier Room `/buyer` · Machine Doctor `/doctor` · Camera `/camera` · Who benefits `/impact` |
 | Code repository | https://github.com/yugesh1111/candor |
 | Presentation | `docs/Candor_BUILD2036_Hack2skill.pdf` (official template; editable `.pptx` beside it) |
-| Demo video | https://youtu.be/OQysD1klWu4 |
+| Demo video | https://youtu.be/OeZDZ35YCwk (4:48) |
 | Backup video | silent screen recording with captions, timed to the script (sent in chat) |
 
 ## Copy-paste text
@@ -70,6 +69,6 @@ A public Factory Twin plays one full shift of a fictional Indore machining unit.
 - [ ] Video recorded (one clean take + the backup)
 - [ ] Deck reviewed (17 slides, official template)
 - [ ] Supplier Room loads (`/buyer`), score 70 → Reset after any attack demo
-- [ ] v3 film uploaded with the title, description and thumbnail from `docs/YOUTUBE.md`
+- [x] Film uploaded: https://youtu.be/OeZDZ35YCwk
 - [ ] Submitted on Hack2skill: repo, live link, deck, video, under Manufacturing Renaissance
 - [ ] Screenshot or save the submission confirmation

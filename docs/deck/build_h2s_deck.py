@@ -26,7 +26,7 @@ from pptx.util import Inches, Pt
 ROOT = Path(__file__).resolve().parents[2]
 TPL = ROOT / "docs/deck/BUILD2036_template.pptx"
 OUT = Path(sys.argv[1]) if len(sys.argv) > 1 else ROOT / "docs/Candor_BUILD2036_Hack2skill.pptx"
-YT = os.environ.get("YOUTUBE_URL", "https://youtu.be/OQysD1klWu4")
+YT = os.environ.get("YOUTUBE_URL", "https://youtu.be/OeZDZ35YCwk")
 LIVE, GH = "https://candor-build2036.onrender.com", "https://github.com/yugesh1111/candor"
 IMG, TMP = ROOT / "docs/img", Path(tempfile.mkdtemp())
 
@@ -194,7 +194,7 @@ move(prs, snap3, 11)
 
 # 1 — team & problem statement ---------------------------------------------------------------------------------------
 s = S[0]
-vals = {"Team Name": "Candor", "Team Leader Name": "Amritha S", "Problem Statement": "Manufacturing Renaissance: factory-floor proof for global buyers"}
+vals = {"Team Name": "Candor", "Team Leader Name": "Amritha S", "Problem Statement": "A buyer in Europe says “prove it”. What can a small factory show?"}
 for sh in s.shapes:
     if sh.has_text_frame:
         key = sh.text_frame.text.split(":")[0].strip()
@@ -202,7 +202,8 @@ for sh in s.shapes:
             r = sh.text_frame.paragraphs[0].add_run()
             r.text = " " + vals[key]
             r.font.name, r.font.size, r.font.color.rgb = F, Pt(13 if key == "Problem Statement" else 15), GREY
-text(s, 6.6, 3.7, 3.0, 0.9, [[("Demo video", {"link": YT, "font": FM, "size": 11})],
+text(s, 6.6, 3.55, 3.0, 1.05, [[("Manufacturing Renaissance track", {"size": 10, "color": MUTED})],
+                             [("Demo video", {"link": YT, "font": FM, "size": 11})],
                              [("Live prototype", {"link": LIVE, "font": FM, "size": 11})],
                              [("GitHub repository", {"link": GH, "font": FM, "size": 11})]], after=3, align=PP_ALIGN.RIGHT)
 

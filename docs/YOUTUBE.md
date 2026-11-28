@@ -1,6 +1,6 @@
 # YouTube upload kit (launch film v3, 4:48)
 
-**Current upload (v2, 4:10):** https://youtu.be/OQysD1klWu4. Upload v3 as a new video, then put its link into the Hack2skill form, the README and the deck (see the end of this page).
+**Uploaded:** https://youtu.be/OeZDZ35YCwk (the earlier 4:10 cut was https://youtu.be/OQysD1klWu4)
 
 Files to upload, from `docs/media/`:
 
@@ -89,5 +89,5 @@ Candor, BUILD 2036, Hack2skill, TiE Global Summit, Manufacturing Renaissance, MS
 - **Category:** Science & Technology
 - **Chapters:** turn on "Allow automatic chapters" or leave as is; the timestamps in the description create them.
 
-## After uploading
-Send the new link and it goes into: the README (top and video section), `docs/SUBMISSION.md`, and the deck (`YOUTUBE_URL=<link> python3 docs/deck/build_h2s_deck.py`, then re-export the PDF). On Hack2skill, paste it into **Demo Video Link**.
+## Where the link is used
+The README, `docs/SUBMISSION.md`, and the deck (slides 1 and 13; `python3 docs/deck/build_h2s_deck.py`, then re-export the PDF). On Hack2skill it goes into **Demo Video Link**.

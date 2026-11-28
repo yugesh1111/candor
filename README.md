@@ -1,22 +1,18 @@
 # Candor
-### Verifiable industrial intelligence: one machine, one production batch, one trustworthy record of what happened.
 
-**BUILD 2036 · Manufacturing Renaissance** · [▶ Demo video](https://youtu.be/OQysD1klWu4) · [Live prototype](https://candor-build2036.onrender.com) · [Supplier Room](https://candor-build2036.onrender.com/buyer) · [Machine Doctor](https://candor-build2036.onrender.com/doctor) · [Deck (PDF)](docs/Candor_BUILD2036_Hack2skill.pdf)
+### A buyer in Europe says "prove it." What can a small Indian factory show?
 
-Existing factory systems monitor machines. Carbon platforms calculate emissions from bills after the fact. **Candor connects the two through a tamper-evident production evidence layer.** It:
-- captures what happened on the factory floor
-- ties every measurement to its production batch
-- detects abnormal machine behaviour
-- attributes emissions to individual batches
-- lets a buyer inspect the evidence themselves, without seeing the manufacturer's confidential data
+Today, not much: machine logs nobody signed, a monthly power bill, some invoices and a spreadsheet. Candor puts every machine reading, meter tick, camera frame and meeting promise on a signed record the moment it happens. The owner sees which part will fail next and what it will cost. The buyer sees a live credibility score that drops as soon as anyone edits the record.
+
+**BUILD 2036 · Manufacturing Renaissance** · [Demo video (4:48)](https://youtu.be/OeZDZ35YCwk) · [Live prototype](https://candor-build2036.onrender.com) · [Supplier Room](https://candor-build2036.onrender.com/buyer) · [Machine Doctor](https://candor-build2036.onrender.com/doctor) · [Deck (PDF)](docs/Candor_BUILD2036_Hack2skill.pdf)
 
 ---
 
-## ▶ Watch it
+## Watch it
 
-[![Candor launch film (4:10), click to watch on YouTube](docs/media/Candor_YouTube_thumbnail.jpg)](https://youtu.be/OQysD1klWu4)
+[![Candor demo film (4:48). Click to watch on YouTube](docs/media/Candor_YouTube_thumbnail_v3.jpg)](https://youtu.be/OeZDZ35YCwk)
 
-**Demo video (4:10):** https://youtu.be/OQysD1klWu4 · **New 4:48 cut** with the Supplier Room, Machine Doctor, Candor Mini and camera: [docs/media/Candor_launch_v3.mp4](docs/media/Candor_launch_v3.mp4) · **Live prototype:** https://candor-build2036.onrender.com (no sign-in) · **Deck:** [PDF](docs/Candor_BUILD2036_Hack2skill.pdf), on the official BUILD 2036 template
+**Demo video:** https://youtu.be/OeZDZ35YCwk · **Live prototype:** https://candor-build2036.onrender.com (no sign-in) · **Deck:** [PDF](docs/Candor_BUILD2036_Hack2skill.pdf) on the official BUILD 2036 template
 
 ## New: the buyer's room, the owner's doctor, and our own model
 
