@@ -1,5 +1,37 @@
 # Submission kit: BUILD 2036 (Hack2skill)
 
+## The Hack2skill form, field by field (closes 30 Nov 2026, 11:59 PM IST)
+
+**Challenges:** Manufacturing Renaissance
+
+**Prototype Brief** (1017/1024 characters)
+```
+Candor is a factory evidence layer for Indian MSME exporters. Every machine reading, energy-meter reading and operator action is signed (Ed25519) and hash-chained the moment it happens, and tied to a production batch. Candor flags abnormal machine condition against each machine's own baseline, attributes energy and emissions to each batch, and runs an adversarial auditor (10 checks) that catches edited, replayed, deleted or backdated records, missing material, expired calibration and energy that doesn't reconcile. Buyers open a batch passport and re-verify every record in their own browser; a tampered batch is quarantined and its claim withheld. Try the public Factory Twin (no sign-in): one shift replaying real NASA milling signals and real steel-plant energy. A deferred tool change raises energy per good part by 57%; seven attack buttons show each manipulation caught. Deployable on existing machines: a ₹5k phone per machine, a clamp meter per plant. Not a CBAM certificate: it makes claims inspectable.
+```
+
+**What is the tech stack being used in your solution?** (888/1024 characters)
+```
+Backend: Python 3, FastAPI, Uvicorn, SQLite (WAL). Integrity: Ed25519 signatures (cryptography), SHA-256 hash chains, Merkle anchoring, OpenTimestamps, W3C Verifiable Credentials (eddsa-jcs-2022), Groth16 zero-knowledge proofs (circom + snarkjs). Analytics: NumPy signal features (RMS, kurtosis) with per-machine baseline z-scores, evaluated against measured tool wear (median Spearman rho 0.89, 14 cases). Data: NASA Milling dataset (vibration, acoustic emission, spindle current), UCI Steel Industry Energy Consumption. Frontend: vanilla JavaScript, isometric SVG factory, Canvas telemetry, WebCrypto in-browser verification, installable PWA phone sensor (microphone + motion), smartwatch view. Agents: deterministic rule engine with optional Gemini rewriting, checked by a skeptic auditor. Tests: pytest (30 groups), Playwright end-to-end journey (96 checks). Deploy: Docker on Render.
+```
+
+**GitHub Public Repository Link**
+```
+https://github.com/yugesh1111/candor
+```
+
+**Demo Video Link:** your YouTube link (upload `Candor_launch_AI_voice.mp4` as *Unlisted* or *Public*, not *Private*)
+
+**Deployed Link**
+```
+https://candor-build2036.onrender.com
+```
+
+**Upload your Solution Deck/PPT:** `docs/Candor_BUILD2036.pdf` (11 slides, about 1.2 MB, under the 5 MB limit). If you must use Hack2skill's template, copy the slides into it and export it as a PDF.
+
+> Before you press Submit, open the deployed link once. The free host sleeps and takes about a minute to wake, and judges should land on a running app. Then press **Reset shift**.
+
+---
+
 ## Links
 | Field | Value |
 |---|---|

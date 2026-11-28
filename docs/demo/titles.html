@@ -59,6 +59,13 @@
   .flash { position: absolute; inset: 0; background: #fff; opacity: 0; z-index: 5; animation: flash .5s ease-out forwards; animation-delay: var(--f, 0s); pointer-events: none; }
   @keyframes flash { 0% { opacity: .85; } 100% { opacity: 0; } }
   .brand { font-family: "Instrument Serif", serif; } .brand i { color: var(--cu); font-style: normal; }
+  .bars { width: 1240px; margin: 0 auto; text-align: left; }
+  .bar { display: grid; grid-template-columns: 560px 1fr 150px; align-items: center; gap: 22px; margin: 16px 0; font-size: 30px; opacity: 0; animation: rise .7s cubic-bezier(.2,.8,.2,1) forwards; animation-delay: var(--d); }
+  .bar .track { height: 18px; border-radius: 9px; background: #1d2024; overflow: hidden; }
+  .bar .fill { height: 100%; width: 0; border-radius: 9px; background: linear-gradient(90deg, #b9643c, var(--cu)); animation: fill 1s cubic-bezier(.3,.8,.2,1) forwards; animation-delay: calc(var(--d) + .2s); }
+  @keyframes fill { to { width: var(--w); } }
+  .bar .amt { font-family: "Geist Mono", monospace; color: var(--ink); text-align: right; }
+  .stack { display: flex; flex-direction: column; align-items: center; gap: 4px; }
 </style>
 </head>
 <body>
@@ -121,6 +128,30 @@ const CARDS = {
   platform: [5, `<div class="label">${W("Beyond the twin", 0.2)}</div><div class="gap"></div>
     <div class="serif l">${W("A whole factory,", 0.5)}</div><div class="serif l"><i class="serif cu">${W("on the record.", 1.0)}</i></div><div class="gap2"></div>
     <div class="sub">${W("Owner dashboard · checked agents · zero-knowledge certificates · phone sensors · factory cluster · bank view", 1.8)}</div>`],
+  deploy: [6, `<div class="label">${W("Implementable today", 0.2)}</div><div class="gap"></div>
+    <div class="serif l">${W("No new machines.", 0.5)}</div><div class="serif l"><i class="serif cu">${W("No rip-and-replace.", 1.1)}</i></div><div class="gap2"></div>
+    <div class="chip w" style="--d:1.9s"><span class="dot cu"></span>₹5k Android phone · per machine</div>
+    <div class="chip w" style="--d:2.3s"><span class="dot cu"></span>Clamp-on meter + Linux box · per plant</div><br>
+    <div class="chip w" style="--d:2.7s"><span class="dot ok"></span>Open-source server · cloud or on-prem</div>`],
+  cost: [6.5, `<div class="label">${W("A five-machine unit, on the record", 0.2)}</div><div class="gap"></div>
+    <div class="mono cu" style="font-size:210px;line-height:1">${count(40000, 0.5, 0, "≈ ₹", "", 1.4).replace(/>≈ ₹0</, ">≈ ₹0<")}</div><div class="gap"></div>
+    <div class="eq mono">${W("5 phones × ₹5,000 = ₹25,000", 1.8)}</div><div class="eq mono" style="margin-top:8px">${W("clamp meter + edge box ≈ ₹15,000", 2.2)}</div>
+    <div class="eq mono" style="margin-top:8px">${W("cloud ≈ ₹1,500 / month · live in about a day", 2.6)}</div><div class="gap"></div>
+    <div class="sub muted">${W("Estimates at Indian retail prices.", 3.2)}</div>`],
+  market: [6.5, `<div class="label">${W("Why now", 0.2)}</div><div class="gap"></div>
+    <div class="serif m">${W("From 2026, Europe prices carbon", 0.5)}</div><div class="serif m"><i class="serif cu">${W("at the border.", 1.2)}</i></div><div class="gap2"></div>
+    <div class="sub">${W("Iron, steel and aluminium goods carry their embedded emissions.", 2.0)}</div>
+    <div class="sub">${W("Default values are pessimistic. Suppliers with evidence get the better number.", 2.9)}</div>`],
+  ask: [8, `<div class="label">${W("Our ask", 0.2)}</div><div class="gap"></div>
+    <div class="stack"><div class="mono cu" style="font-size:170px;line-height:1"><span class="pop" style="--d:.4s">₹3 lakh</span></div>
+    <div class="serif m">${W("→ a 90-day pilot · 3 factories · 15 machines", 1.0)}</div></div><div class="gap2"></div>
+    <div class="bars">
+      <div class="bar" style="--d:1.8s;--w:40%"><span>Hardware for 15 machines</span><span class="track"><span class="fill" style="display:block"></span></span><span class="amt">₹1.2 L</span></div>
+      <div class="bar" style="--d:2.2s;--w:33%"><span>Field installs &amp; support</span><span class="track"><span class="fill" style="display:block"></span></span><span class="amt">₹1.0 L</span></div>
+      <div class="bar" style="--d:2.6s;--w:20%"><span>Accredited-verifier method review</span><span class="track"><span class="fill" style="display:block"></span></span><span class="amt">₹0.6 L</span></div>
+      <div class="bar" style="--d:3.0s;--w:7%"><span>Cloud, anchoring, domain</span><span class="track"><span class="fill" style="display:block"></span></span><span class="amt">₹0.2 L</span></div>
+    </div><div class="gap"></div>
+    <div class="sub">${W("Outcome: real batches, real passports, in real buyers' hands.", 3.6)}</div>`],
   honest: [7, `<div class="label">${W("What Candor is not", 0.2)}</div><div class="gap2"></div>
     <div class="m serif"><span class="w strike" style="--d:.6s;--s:1.4s">A CBAM certificate.</span></div>
     <div class="m serif"><span class="w strike" style="--d:1.0s;--s:1.9s">An accredited verifier.</span></div><div class="gap2"></div>
@@ -140,7 +171,7 @@ document.fonts.ready.then(() => {
   document.querySelectorAll(".cnt").forEach((el) => {
     const to = +el.dataset.to, dec = +el.dataset.dec, dur = +el.dataset.dur * 1000, at = +el.dataset.at * 1000;
     const step = (now) => { const k = Math.min(1, Math.max(0, (now - t0 - at) / dur)), e = 1 - Math.pow(1 - k, 3);
-      el.textContent = el.dataset.pre + (to * e).toFixed(dec) + el.dataset.suf; if (k < 1) requestAnimationFrame(step); };
+      const v = to * e; el.textContent = el.dataset.pre + (to >= 1000 ? Math.round(v).toLocaleString("en-IN") : v.toFixed(dec)) + el.dataset.suf; if (k < 1) requestAnimationFrame(step); };
     requestAnimationFrame(step);
   });
   window.READY = true;

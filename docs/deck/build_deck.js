@@ -131,14 +131,37 @@ T(s, [["That a signature makes a reading physically true; calibration and cross-
   ["That a real factory was monitored or real savings achieved: the Twin is a validation environment", {}]].map(([t, o]) => ({ text: t, options: { ...o, bullet: true } })),
   { x: 7.05, y: 2.4, w: 5.4, h: 3.9, fontSize: 15, paraSpaceAfter: 10 });
 
-// 10 — close
+// 10 — implementable today + the ask
+pres.addSection({ title: "Plan" });
+s = content("Implementable today, and what ₹3 lakh builds", "Plan");
+panel(s, 0.6, 1.6, 6.05, 4.95, "FFFFFF");
+T(s, "DEPLOYS ON EXISTING MACHINES", { x: 0.9, y: 1.82, w: 5.5, h: 0.35, fontSize: 12, bold: true, color: H.copper, charSpacing: 2 });
+[["Per machine", "A ₹5,000 Android phone as a signed sensor: a web app, no install"], ["Per plant", "Clamp-on energy meter + small Linux edge box (≈ ₹15,000)"],
+ ["Server", "Open source: a small cloud VM (≈ ₹1,500/month) or the factory's own PC"], ["Time to live", "About a day for a five-machine unit"]].forEach(([k, d], i) => {
+  const y = 2.3 + i * 0.66; T(s, k, { x: 0.9, y, w: 1.7, h: 0.55, fontSize: 14, bold: true, color: H.ink });
+  T(s, d, { x: 2.6, y, w: 3.85, h: 0.6, fontSize: 13.5 }); });
+T(s, "≈ ₹40,000", { x: 0.9, y: 5.0, w: 3.2, h: 0.8, fontFace: "Cambria", fontSize: 40, color: H.copper });
+T(s, "one-time, for a five-machine unit (estimate at Indian retail prices)", { x: 4.0, y: 5.12, w: 2.45, h: 0.9, fontSize: 12, color: H.muted });
+s.addShape(pres.shapes.ROUNDED_RECTANGLE, { x: 6.85, y: 1.6, w: 5.85, h: 4.95, rectRadius: 0.08, fill: { color: H.ink }, line: { color: H.ink, width: 0.75 } });
+T(s, "OUR ASK", { x: 7.15, y: 1.82, w: 5, h: 0.35, fontSize: 12, bold: true, color: H.copperL, charSpacing: 2 });
+T(s, "₹3 lakh → a 90-day pilot", { x: 7.15, y: 2.2, w: 5.4, h: 0.7, fontFace: "Cambria", fontSize: 30, color: "FFFFFF" });
+T(s, "3 factories · 15 machines · Indore–Pithampur cluster", { x: 7.15, y: 2.9, w: 5.4, h: 0.4, fontSize: 14, color: "C4C2BD" });
+[["Hardware for 15 machines", 1.2], ["Field installs & support", 1.0], ["Accredited-verifier method review", 0.6], ["Cloud, anchoring, domain", 0.2]].forEach(([k, v], i) => {
+  const y = 3.5 + i * 0.52; T(s, k, { x: 7.15, y, w: 2.9, h: 0.4, fontSize: 13, color: "E8E6E1" });
+  s.addShape(pres.shapes.ROUNDED_RECTANGLE, { x: 10.1, y: y + 0.12, w: 1.55, h: 0.16, rectRadius: 0.05, fill: { color: "2A2D31" }, line: { color: "2A2D31", width: 0.5 } });
+  s.addShape(pres.shapes.ROUNDED_RECTANGLE, { x: 10.1, y: y + 0.12, w: Math.max(0.08, 1.55 * v / 1.2), h: 0.16, rectRadius: 0.05, fill: { color: H.copperL }, line: { color: H.copperL, width: 0.5 } });
+  T(s, `₹${v.toFixed(1)} L`, { x: 11.75, y, w: 0.8, h: 0.4, fontSize: 13, color: "FFFFFF", align: "right", fontFace: "Courier New" }); });
+T(s, "Outcome: real batches and passports in real buyers' hands, energy per good part measured before and after, and a verifier-reviewed method.", { x: 7.15, y: 5.65, w: 5.35, h: 0.8, fontSize: 13, color: "C4C2BD" });
+s.addNotes("Hardware and cloud figures are estimates at Indian retail prices; the pilot budget is a plan.");
+
+// 11 — close
 pres.addSection({ title: "Close" });
 s = pres.addSlide({ masterName: "DARK", sectionTitle: "Close" });
 T(s, "Built, tested, live", { x: 0.8, y: 0.85, w: 11, h: 1.0, fontFace: "Cambria", fontSize: 44, color: "FFFFFF" });
 [["7", "attack scenarios, each with an automated test"], ["30", "end-to-end test groups"], ["2", "real public datasets replayed"], ["3", "statuses, never blurred"]].forEach(([n, k], i) => {
   const x = 0.8 + i * 3.0; T(s, n, { x, y: 2.2, w: 2.8, h: 1.2, fontFace: "Cambria", fontSize: 64, color: i === 0 ? H.copperL : "FFFFFF" });
   T(s, k, { x, y: 3.45, w: 2.6, h: 0.8, fontSize: 15, color: "C4C2BD" }); });
-T(s, "Next: a one-machine pilot with an Indore unit (vibration, temperature and current sensor node + energy meter + batch QR at the operator terminal) and a partnership with an accredited verifier.", { x: 0.8, y: 4.6, w: 11.5, h: 0.9, fontSize: 16, color: H.paper });
+T(s, "Next: a 90-day pilot with three Indore–Pithampur units (15 machines: phone sensors, a clamp-on plant meter, batch QR at the operator terminal) and a methodology review with an accredited verifier.", { x: 0.8, y: 4.6, w: 11.5, h: 0.9, fontSize: 16, color: H.paper });
 T(s, "Amritha S  ·  candor-build2036.onrender.com  ·  github.com/yugesh1111/candor", { x: 0.8, y: 6.5, w: 8, h: 0.4, fontSize: 13, color: H.muted });
 T(s, "Every machine, on the record.", { x: 7.3, y: 6.5, w: 5.2, h: 0.4, fontFace: "Cambria", italic: true, fontSize: 16, color: H.copperL, align: "right" });
 
