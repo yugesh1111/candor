@@ -1,5 +1,7 @@
 # YouTube upload kit
 
+**Uploaded:** https://youtu.be/OQysD1klWu4
+
 These are the files to upload from `docs/media/`:
 
 - **Video:** `Candor_launch_AI_voice.mp4`

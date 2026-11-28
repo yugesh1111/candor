@@ -44,6 +44,7 @@ T(s, "Every machine, on the record.", { x: 0.7, y: 2.45, w: 6, h: 0.6, fontFace:
   T(s, v, { x: 2.9, y, w: 4.1, h: i === 3 ? 1.6 : 0.5, fontSize: i === 3 ? 13.5 : 15, color: "F4F3EF" }); });
 s.addImage({ path: IMG("floor-wide.jpg"), x: 7.25, y: 1.2, w: 5.6, h: 3.15, altText: "Factory Twin floor" });
 T(s, "Live: candor-build2036.onrender.com  ·  github.com/yugesh1111/candor", { x: 7.25, y: 4.5, w: 5.6, h: 0.4, fontSize: 12, color: H.muted });
+s.addText("▶ Demo video: " + YT, { isTextBox: true, x: 7.25, y: 4.9, w: 5.6, h: 0.4, margin: 0, fontSize: 13, color: H.copperL, fontFace: "Calibri", hyperlink: { url: YT } });
 
 // 2 — brief about the idea
 s = content("A tamper-evident evidence layer, from factory floor to buyer", "Brief about the idea");
@@ -154,13 +155,28 @@ T(s, "3 factories · 15 machines · Indore–Pithampur", { x: 7.15, y: 2.25, w: 
   T(s, `₹${v.toFixed(1)} L`, { x: 11.7, y, w: 0.8, h: 0.4, fontSize: 13, color: "FFFFFF", align: "right", fontFace: "Courier New" }); });
 T(s, "Outcome: real batches and passports in real buyers' hands, energy per good part measured before and after, and a verifier-reviewed method. Business model: per-machine subscription; buyers and banks consume passports and scores.", { x: 7.15, y: 5.4, w: 5.35, h: 1.1, fontSize: 12.5, color: "C4C2BD" });
 
-// 10 — snapshots of the MVP
-s = content("Snapshots of the MVP", "Snapshots of the MVP");
-shot(s, "twin.png", 0.6, 1.6, 6.0, 3.75); T(s, "Factory Twin home page (no sign-in)", { x: 0.6, y: 5.42, w: 6, h: 0.3, fontSize: 11, color: H.muted });
-shot(s, "twin-batches.png", 6.85, 1.6, 5.85, 1.28); T(s, "B-0249 after the deferred tool change: +57% energy per good part", { x: 6.85, y: 2.95, w: 5.85, h: 0.3, fontSize: 11, color: H.muted });
-shot(s, "pass-head-bad.png", 6.85, 3.45, 5.85, 1.2); T(s, "B-0250 after tampering: quarantined, claim withheld", { x: 6.85, y: 4.72, w: 5.85, h: 0.3, fontSize: 11, color: H.muted });
-shot(s, "twin-eval.png", 6.85, 5.15, 2.35, 1.47); T(s, "ρ 0.89 vs measured tool wear,\nweak cases shown", { x: 9.35, y: 5.3, w: 3.3, h: 0.8, fontSize: 12, color: H.ink2 });
-T(s, "Tested: pytest 30/30 · live end-to-end journey 96/96", { x: 0.6, y: 5.9, w: 6, h: 0.4, fontSize: 13, bold: true, color: H.ok });
+// 10 — snapshots of the MVP (three slides of the working implementation)
+const grid = (s, items, cols, x0, y0, cw, ch, gap = 0.22) => items.forEach(([f, cap, ar], i) => {
+  const cx = x0 + (i % cols) * (cw + gap), cy = y0 + Math.floor(i / cols) * (ch + 0.55);
+  let w = cw, h = cw / (ar || 16 / 9); if (h > ch) { h = ch; w = ch * (ar || 16 / 9); }
+  const x = cx + (cw - w) / 2; shot(s, f, x, cy, w, h);
+  T(s, cap, { x: cx, y: cy + h + 0.07, w: cw, h: 0.4, fontSize: 11, color: H.ink2, align: "center" }); });
+s = content("The Factory Twin running a full shift on real data", "Snapshots of the MVP (1/3)");
+grid(s, [["floor-wide.jpg", "07:30–16:05 shift: machines, material, meter, quality, bins"], ["floor-alert.jpg", "Amber ring: CNC-01 flagged at 10:53, tool change deferred"],
+  ["floor-split.jpg", "Real NASA spindle vibration and the health score crossing its threshold"], ["floor-meter.jpg", "Plant meter: signed reading every 15 minutes (real UCI load)"],
+  ["floor-bins.jpg", "Quality & dispatch: good and scrap counted per batch"], ["floor-incident.jpg", "Attacks land on the floor: incident and hand-declared energy pinned"]], 3, 0.6, 1.6, 3.9, 2.19);
+s = content("Evidence, attacks and the buyer's passport", "Snapshots of the MVP (2/3)");
+T(s, "B-0248: evidence checked, all 35 records re-verified in the browser", { x: 0.6, y: 1.55, w: 6, h: 0.3, fontSize: 12.5, bold: true, color: H.ok });
+shot(s, "pass-head-ok.png", 0.6, 1.92, 5.95, 1.22); shot(s, "pass-verify-ok.png", 0.6, 3.3, 5.95, 1.78);
+T(s, "B-0250 after tampering: quarantined, claim withheld, altered record named", { x: 6.75, y: 1.55, w: 6, h: 0.3, fontSize: 12.5, bold: true, color: H.bad });
+shot(s, "pass-head-bad.png", 6.75, 1.92, 5.95, 1.22); shot(s, "pass-verify-bad.png", 6.75, 3.3, 5.95, 1.78);
+shot(s, "twin-attack.png", 0.6, 5.35, 3.85, 1.39); T(s, "Attack console: 7 live manipulations", { x: 0.6, y: 6.78, w: 4.1, h: 0.25, fontSize: 10.5, color: H.muted });
+shot(s, "twin-batches.png", 4.95, 5.35, 4.8, 1.05); T(s, "Batch table: B-0249 +57% energy per good part", { x: 4.95, y: 6.45, w: 4.8, h: 0.3, fontSize: 10.5, color: H.muted });
+shot(s, "twin-eval.png", 10.0, 5.35, 2.2, 1.38); T(s, "ρ 0.89 vs tool wear", { x: 10.0, y: 6.78, w: 2.7, h: 0.25, fontSize: 10.5, color: H.muted });
+s = content("The platform around it", "Snapshots of the MVP (3/3)");
+grid(s, [["owner-cert.jpg", "Owner dashboard: carbon & buyers, ZK certificate issued"], ["zk-dark.jpg", "Buyer verifies the zero-knowledge certificate in the browser"],
+  ["cluster-dark.jpg", "Cluster benchmark without sharing anyone's secrets"], ["bank.jpg", "Green-loan desk: scores from signed, anchored records"],
+  ["agents.png", "Agents write the words; a skeptic re-derives every number", 1764 / 1570], ["phone-dark.jpg", "Any phone as a signed sensor", 390 / 844]], 3, 0.6, 1.6, 3.9, 2.19);
 
 // 11 — additional details / future development
 s = content("Additional details & future development", "Future development");
@@ -185,5 +201,6 @@ s = pres.addSlide({ masterName: "DARK" });
 T(s, "Thank you", { x: 0.8, y: 2.2, w: 11.5, h: 1.2, fontFace: "Cambria", fontSize: 60, color: "FFFFFF" });
 T(s, "Candor: every machine, on the record.", { x: 0.8, y: 3.45, w: 11.5, h: 0.6, fontFace: "Cambria", italic: true, fontSize: 24, color: H.copperL });
 T(s, "Amritha S  ·  candor-build2036.onrender.com  ·  github.com/yugesh1111/candor", { x: 0.8, y: 4.4, w: 11.5, h: 0.4, fontSize: 15, color: "C4C2BD" });
+s.addText("▶ Demo video: " + YT, { isTextBox: true, x: 0.8, y: 4.9, w: 11.5, h: 0.4, margin: 0, fontSize: 15, color: H.copperL, fontFace: "Calibri", hyperlink: { url: YT } });
 
 (async () => { await pres.writeFile({ fileName: OUT }); await applyTheme(OUT, THEME); console.log("wrote", OUT); })();

@@ -19,14 +19,17 @@ Backend: Python 3, FastAPI, Uvicorn, SQLite (WAL). Integrity: Ed25519 signatures
 https://github.com/yugesh1111/candor
 ```
 
-**Demo Video Link:** your YouTube link (upload `Candor_launch_AI_voice.mp4` as *Unlisted* or *Public*, not *Private*)
+**Demo Video Link**
+```
+https://youtu.be/OQysD1klWu4
+```
 
 **Deployed Link**
 ```
 https://candor-build2036.onrender.com
 ```
 
-**Upload your Solution Deck/PPT:** `docs/Candor_BUILD2036_Hack2skill.pdf` (13 slides, about 1.5 MB, under the 5 MB limit). It follows the order of Hack2skill's Prototype/MVP template: team & problem, brief, opportunities, features, process flow, wireframes, architecture, technologies, cost, MVP snapshots, future development, links, thank you. The editable version is `docs/Candor_BUILD2036_Hack2skill.pptx`; to add the YouTube link, rebuild with `YOUTUBE_URL=<link> node docs/deck/build_template_deck.js`. The pitch-style deck `docs/Candor_BUILD2036.pdf` is still available as a backup.
+**Upload your Solution Deck/PPT:** `docs/Candor_BUILD2036_Hack2skill.pdf` (15 slides, about 2.6 MB, under the 5 MB limit; the demo video link is on slides 1, 14 and 15). It follows the order of Hack2skill's Prototype/MVP template: team & problem, brief, opportunities, features, process flow, wireframes, architecture, technologies, cost, MVP snapshots, future development, links, thank you. The editable version is `docs/Candor_BUILD2036_Hack2skill.pptx`; to add the YouTube link, rebuild with `YOUTUBE_URL=<link> node docs/deck/build_template_deck.js`. The pitch-style deck `docs/Candor_BUILD2036.pdf` is still available as a backup.
 
 > Before you press Submit, open the deployed link once. The free host sleeps and takes about a minute to wake, and judges should land on a running app. Then press **Reset shift**.
 
@@ -39,7 +42,7 @@ https://candor-build2036.onrender.com
 | Live prototype | https://candor-build2036.onrender.com (home page = Factory Twin, no sign-in) |
 | Code repository | https://github.com/yugesh1111/candor |
 | Presentation | `docs/Candor_BUILD2036.pptx` (PDF: `docs/Candor_BUILD2036.pdf`) |
-| Demo video | *(upload the voiced launch cut; two-voice script and timecodes in `docs/demo/VOICEOVER.md`, plain walkthrough script in `docs/PITCH.md`)* |
+| Demo video | https://youtu.be/OQysD1klWu4 |
 | Backup video | silent screen recording with captions, timed to the script (sent in chat) |
 
 ## Copy-paste text
