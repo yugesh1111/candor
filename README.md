@@ -1,20 +1,45 @@
 # Candor
-### Every machine, on the record.
+### Verifiable industrial intelligence: one machine, one production batch, one trustworthy record of what happened.
 
-**BUILD 2036 · Manufacturing Renaissance** · with Applied AI, Digital Infrastructure, Climate and Indore/MP built in.
+**BUILD 2036 · Manufacturing Renaissance**
 
-Candor keeps Indore's small exporters selling to Europe. A ₹5,000 phone clamped to each old machine predicts breakdowns, and every reading it takes is signed on the spot. Those signed records become carbon certificates that an EU buyer can verify for themselves, without the factory revealing its energy bill or its volumes.
+Existing factory systems monitor machines. Carbon platforms calculate emissions from bills after the fact. **Candor connects the two through a tamper-evident production evidence layer.** It:
+- captures what happened on the factory floor
+- ties every measurement to its production batch
+- detects abnormal machine behaviour
+- attributes emissions to individual batches
+- lets a buyer inspect the evidence themselves, without seeing the manufacturer's confidential data
 
 ---
 
-## Judges: start here
+## Judges: start here: the Factory Twin
+**Open the app's home page. No sign-in needed.** It's a virtual machining unit in Indore that plays a full 08:00–16:00 shift in about two minutes:
 
 | | |
 |---|---|
-| **Try it** | Deploy (below), open `/login` and click **Owner**. The demo factory has 5 machines and 3 hours of signed history, inside a 3-factory Pithampur cluster. |
-| **The 90-second story** | 1. **Floor:** CNC Lathe 07 is failing. Health is 37, a bearing fault was heard, and the agents price the fix in rupees. <br>2. **Carbon & buyers → Issue:** a zero-knowledge certificate with a QR code. Open it as the EU buyer: four checks turn green, all computed in *your* browser. <br>3. **Integrity → Edit one reading:** the chain breaks, the heatmap turns red, and every agent claim built on that data is flagged *Mismatch*. Click **Restore**. |
-| **On a phone** | Open `/sensor`, press *Create key & start sensors*, and hold the phone on anything that vibrates. It learns that machine's healthy sound in 20 s, then signs a record every 5 s. |
-| **Tests** | `python3 -m pytest -q tests`: 12 end-to-end groups covering every API. `node tests/smoke.js`: every page, role and tab in a real browser. |
+| **Real data** | CNC signals are replayed from the **NASA Milling dataset** (real measured spindle vibration, acoustic emission and spindle-motor current, with measured tool wear). The plant meter replays **real 15-minute load from a steel plant** (UCI dataset). Factory, orders, lots and output are synthetic and labelled as such. |
+| **What you'll see** | At 10:53 Candor flags an abnormal operating condition on CNC-01. The operator defers the tool change, and the next batch runs on a worn tool: **energy per good unit +57%, scrap 4 → 19.** This is measured in the replayed data, not claimed. |
+| **Try to fool it** | Seven buttons perform real manipulations: edit a signed scrap count, replay an old reading, delete records, backdate a note, run a batch with no material, declare a fake energy figure, withdraw a calibration. Each is caught by a named check, never spills into other batches, and **never rewrites history**. |
+| **The buyer** | Open any batch passport (`/batch/B-0248`). It re-verifies every contributing record's hash, Ed25519 signature and chain link **in your browser**, and shows the calculation, provenance, evidence checks and verifier status. A tampered batch's claim is **withheld**. |
+| **Proof it works** | `pytest`: 30 test groups, including every attack scenario (`tests/test_twin.py`). `node tests/smoke.js`: the full journey in a real browser. |
+
+### Three statuses, never blurred
+1. **Calculated**: Candor produced the figure.
+2. **Evidence checked**: every adversarial check passed (integrity, replay, gaps, clock, material lineage, calibration, energy reconciliation, plausibility, completeness, ingest incidents).
+3. **Independently verified**: an independent verifier signed the evidence digest. The signature **voids automatically** if the evidence changes afterwards.
+
+### What Candor does *not* claim
+- Signatures prove a record hasn't changed since the device signed it, **not** that the reading was physically true. That's why calibration, counters, clocks and energy reconciliation are checked separately.
+- The zero-knowledge proofs prove a stated computation over committed inputs. They do **not** make the input numbers correct.
+- A passport is an evidence and calculation package, **not a CBAM certificate.** CBAM applicability depends on the product's CN code, and actual emissions used under CBAM must be verified by an accredited verifier.
+- The Twin is a reproducible validation environment. It doesn't show a real factory being monitored or real savings being achieved.
+
+### How good is the anomaly score? (measured, not asserted)
+- **Setup:** each machine's baseline comes from its own first runs. The score is tested against measured flank wear in the NASA data.
+- **Result:** median Spearman **ρ = 0.89 across 14 cases (142 runs)**.
+- **Weak cases:** two cases are weak (−0.26 and 0.03), and the app shows them. See [docs/DATA.md](docs/DATA.md).
+
+---
 
 ## Who it's for
 
@@ -40,7 +65,7 @@ flowchart LR
 * **Agents can't make numbers up.** Each claim cites ledger hashes. The auditor recomputes it from signed records and marks it *Verified*, *Mismatch* or *Uncited*. An LLM, when configured, only rewrites wording, and any number it adds is caught.
 * **Private by default.** The carbon and uptime proofs are Groth16 circuits (`zk/*.circom`): the buyer learns the claim is true, and nothing more.
 
-## Everything that's built
+## Everything else that's built (supporting and roadmap)
 
 All 21 core features ([docs/FEATURES.md](docs/FEATURES.md)) and all 52 extended ideas ([docs/IDEAS.md](docs/IDEAS.md)) are implemented end to end, each with an API test. Highlights:
 
