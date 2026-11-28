@@ -331,6 +331,7 @@ function attacks() {
   $("attacks").innerHTML = S.attacks.map((a) => `<button class="atk" data-a="${a}"><b>${ATK[a][0]}</b><span>${ATK[a][1]}</span></button>`).join("");
   document.querySelectorAll("[data-a]").forEach((b) => (b.onclick = async () => {
     b.disabled = true;
+    $("attackResult").innerHTML = `<div class="result fade small muted">Running “${ATK[b.dataset.a][0]}” against the ledger…</div>`;
     try {
       const r = await j(`/api/twin/attack/${b.dataset.a}`, { method: "POST" });
       b.classList.add("done");

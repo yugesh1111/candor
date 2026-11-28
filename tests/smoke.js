@@ -1,10 +1,12 @@
 // Browser smoke test: every page, every role, every dashboard tab. Fails on any 5xx, page error or console error.
 // Usage: start the server on :8011 (CANDOR_OTS=0 uvicorn server.app:app --port 8011), then: node tests/smoke.js [outdir]
 const { chromium } = require("playwright");
+// When testing a remote URL from behind an HTTPS proxy (e.g. a sandbox), route the browser through it.
+const PROXY = /localhost|127\.0\.0\.1/.test(process.env.CANDOR_URL || "localhost") || !process.env.HTTPS_PROXY ? undefined : { server: process.env.HTTPS_PROXY };
 const B = process.env.CANDOR_URL || "http://localhost:8011";
 const OUT = process.argv[2] || null;
 (async () => {
-  const b = await chromium.launch({ args: ["--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream"] });
+  const b = await chromium.launch({ proxy: PROXY, args: ["--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream"] });
   const errs = [];
   const watch = (p, tag) => {
     p.on("pageerror", (e) => errs.push(`${tag} pageerror ${e.message}`));

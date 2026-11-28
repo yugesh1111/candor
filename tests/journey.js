@@ -1,6 +1,8 @@
 // Judge journey: the full Factory Twin experience in a real browser, checking content, not just "no errors".
 // Usage: server running (default http://localhost:8011), then: node tests/journey.js [outdir]
 const { chromium } = require("playwright");
+// When testing a remote URL from behind an HTTPS proxy (e.g. a sandbox), route the browser through it.
+const PROXY = /localhost|127\.0\.0\.1/.test(process.env.CANDOR_URL || "localhost") || !process.env.HTTPS_PROXY ? undefined : { server: process.env.HTTPS_PROXY };
 const B = process.env.CANDOR_URL || "http://localhost:8011";
 const OUT = process.argv[2] || null;
 const fails = [], notes = [];
@@ -8,7 +10,7 @@ const ok = (cond, msg) => { (cond ? notes : fails).push((cond ? "PASS " : "FAIL 
 const api = async (ctx, path, method = "GET") => (await (method === "GET" ? ctx.request.get(B + path) : ctx.request.post(B + path))).json();
 
 (async () => {
-  const br = await chromium.launch({ args: ["--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream"] });
+  const br = await chromium.launch({ proxy: PROXY, args: ["--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream"] });
   const errs = [];
   const watch = (p, tag) => {
     p.on("pageerror", (e) => errs.push(`${tag} pageerror ${e.message}`));
@@ -68,6 +70,7 @@ const api = async (ctx, path, method = "GET") => (await (method === "GET" ? ctx.
   // ---------------------------------------------------------------- D. verifier signs, then evidence changes → void
   const vctx = await br.newContext({ viewport: { width: 1200, height: 1000 } }); const v = await vctx.newPage(); watch(v, "verifier");
   await v.goto(B + "/login?next=/batch/B-0250"); await v.click("[data-role=verifier]"); await v.waitForURL(/batch\/B-0250/); await v.waitForTimeout(1200);
+  await v.waitForSelector("#sign", { timeout: 20000 }).catch(() => {});
   ok(await v.isVisible("#sign"), "verifier sees 'Sign as independent verifier' on a clean batch");
   await v.click("#sign"); await v.waitForTimeout(1200);
   ok((await v.locator(".step.on").count()) === 3, "after signing: ladder reaches Independently verified");
@@ -87,7 +90,9 @@ const api = async (ctx, path, method = "GET") => (await (method === "GET" ? ctx.
   const order = ["energy_mismatch", "replay_sample", "sequence_gap", "clock_rollback", "expired_calibration", "missing_material", "tamper_scrap"];
   await p.goto(B + "/"); await p.waitForTimeout(1200);
   for (const a of order) {
-    await p.click(`[data-a=${a}]`); await p.waitForSelector("#attackResult .result", { timeout: 15000 }); await p.waitForTimeout(400);
+    const title = (await p.textContent(`[data-a=${a}] b`)).trim();
+    await p.click(`[data-a=${a}]`);
+    await p.waitForFunction((t) => { const r = document.querySelector("#attackResult .result"); return r && !/Running/.test(r.textContent) && r.textContent.includes(t); }, title, { timeout: 30000 });
     const card = await p.textContent("#attackResult");
     const [batch, check, status] = expect[a];
     const audit = (await api(ctx, `/api/twin/batches/${batch}`)).audit;

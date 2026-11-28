@@ -2,6 +2,8 @@
 // narration as captions. Also checks every on-screen claim while it plays, and prints the timing of each beat.
 //   CANDOR_URL=https://candor-build2036.onrender.com node docs/demo/record_demo.js <outdir>
 const { chromium } = require("playwright");
+// When testing a remote URL from behind an HTTPS proxy (e.g. a sandbox), route the browser through it.
+const PROXY = /localhost|127\.0\.0\.1/.test(process.env.CANDOR_URL || "localhost") || !process.env.HTTPS_PROXY ? undefined : { server: process.env.HTTPS_PROXY };
 const B = process.env.CANDOR_URL || "http://localhost:8011";
 const OUT = process.argv[2] || ".";
 const W = 1440, H = 900;
@@ -16,7 +18,7 @@ const BEATS = [
 ];
 
 (async () => {
-  const br = await chromium.launch();
+  const br = await chromium.launch({ proxy: PROXY });
   const ctx = await br.newContext({ viewport: { width: W, height: H }, recordVideo: { dir: OUT, size: { width: W, height: H } } });
   const p = await ctx.newPage();
   const errs = [], log = [], checks = [];
