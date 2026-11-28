@@ -223,18 +223,31 @@ Each person can record alone, straight through, with the video playing. Leave a 
 
 ---
 
-## The short cut (`Candor_launch_short_*.mp4`)
+## The short cut (`Candor_launch_short_*.mp4`, 2:59)
 
-Use this cut if the submission form limits the video to about three minutes. It is the same film up to 2:22.8, so every line above is unchanged until "Oh… one more thing." From there it keeps only:
+Use this cut if the submission form caps the video at three minutes. It is the same film up to 2:22.8, so every line above is unchanged until "Oh… one more thing." From there it keeps only:
 - the owner dashboard
 - Ask the machine
 - the carbon certificate
 - the zero-knowledge proof
 - the phone sensor
-- the cluster
-- the green-loan desk
 
-The montage lines and their timecodes for this cut are in [the short-cut table](#short-cut-montage) at the end of this file.
+The honesty card and end card follow those. Use this table for the ending instead of beats 12–14:
+
+<a id="short-cut-montage"></a>
+
+| Time | Who | Line |
+|---|---|---|
+| 2:23.0 | A | "Oh…" *(beat)* "one more thing." |
+| 2:25.8 | A | "An owner dashboard: machine health, money lost to idling, CO₂ per part." |
+| 2:28.8 | B | "Ask the machine anything. Answers come only from signed records, and every line cites them." |
+| 2:32.9 | A | "A zero-knowledge certificate proves the carbon claim without revealing the energy bill, checked right in the buyer's browser." |
+| 2:40.3 | B | "And any phone becomes a signed sensor. It learns a machine's healthy sound in twenty seconds." |
+| 2:46.4 | A | "And here's what Candor is not. Not a CBAM certificate. Not an accredited verifier." |
+| 2:49.5 | B | "A signature proves who said it, not that it's true." |
+| 2:51.3 | A | "That's why Candor *audits*." |
+| 2:52.7 | A | "Candor." |
+| 2:53.8 | A + B | "*Every machine, on the record.*" |
 
 ## Recording and mixing notes
 
