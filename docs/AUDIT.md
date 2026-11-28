@@ -1,4 +1,7 @@
 # Candor — code audit against the "factory evidence layer" direction
+
+> **Decision update (28 Nov, after this audit):** the hardware plan below was **superseded**. With the real deadline (~2.5 days) and no sensor kit, the physical-sensor P0 became the **Factory Twin**. It replays real measured signals (NASA Milling) and real plant load (UCI steel plant) through the evidence layer, with batch attribution, the adversarial auditor (7 tested attacks) and the buyer passport. A real sensor node is the post-hackathon pilot. Correction noted from review: the ESP32-S3's digital-signature peripheral accelerates RSA, not Ed25519, so an ESP32 node would sign in software or with a secure element. The verdict tables remain an accurate record of the codebase at the time.
+
 *28 Nov 2026 (10:30 IST). Prototype submission closes in ~2 days 13 h. Repo: github.com/yugesh1111/candor*
 
 **New positioning.** Existing factory systems monitor machines. Carbon platforms calculate emissions. Candor connects the two through a tamper-evident production evidence layer: one machine, one production batch, one trustworthy record of what happened.
@@ -34,7 +37,7 @@
 ## P0 build plan for the full upgrade (what I build vs what needs your hands)
 | # | P0 item | Software (Claude) | Physical (you) |
 |---|---|---|---|
-| 1 | Physical sensor capture | ESP32 firmware: MPU6050 / ADXL345 + DS18B20 + PZEM-004T, signs each reading with Ed25519 on-chip, monotonic counter, firmware hash, sensor ID | Wire the ~₹1,500 kit to a small motor or fan; flash the firmware |
+| 1 | Physical sensor capture | ESP32 firmware: MPU6050 / ADXL345 + DS18B20 + PZEM-004T, signs each reading with Ed25519 (software; ESP32 signing hardware is RSA-only), monotonic counter, firmware hash, sensor ID | Wire the ~₹1,500 kit to a small motor or fan; flash the firmware |
 | 2 | Anomaly detection | Features RMS, peak, crest, kurtosis, FFT peaks, temperature trend, energy vs state; per-machine baseline; "abnormal condition" score | Run normal vs loaded or unbalanced (tape a coin on the fan blade) |
 | 3 | Production batch linking | Work orders / batch IDs via QR; start/stop on phone; output, scrap, material lot | Run one real batch |
 | 4 | Energy intelligence | kWh per batch from meter records; energy per good unit; baseline deviation | Cross-check meter against a plug-in power meter |
@@ -140,7 +143,7 @@ Hardware on hand: **ESP32 + fan + motor**. No temperature probe yet. Same-day op
 
 | When | Software (Claude) | Hands-on (you) |
 |---|---|---|
-| **Day 1** (today) | ESP32 firmware: Ed25519 signing on-chip, monotonic counter, firmware hash, works with just the ESP32 (internal temperature + motor state) and auto-uses MPU6050 / INA219 / DS18B20 if present. Batch / work-order model + QR. Adversarial auditor checks + tests. | Flash ESP32; buy sensors if possible |
+| **Day 1** (today) | ESP32 firmware: Ed25519 signing in software, monotonic counter, firmware hash, works with just the ESP32 (internal temperature + motor state) and auto-uses MPU6050 / INA219 / DS18B20 if present. Batch / work-order model + QR. Adversarial auditor checks + tests. | Flash ESP32; buy sensors if possible |
 | **Day 2** | Batch attribution engine (versioned factors, yield, CN-code check). Batch passport with provenance classes and verifier status. Live attack console. Strip UI to the core 8; Roadmap tab for the rest. Rewrite claims (README, verify copy). | Build rig: fan with coin-imbalance; record normal vs abnormal runs; one real "batch" |
 | **Day 3** (morning) | Efficiency view from real data; deck v2; pitch v2 with honest trust model and judge Q&A. | Record video; submit |
 

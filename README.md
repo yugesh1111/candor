@@ -45,9 +45,9 @@ Existing factory systems monitor machines. Carbon platforms calculate emissions 
 
 | | Uses | Why they care |
 |---|---|---|
-| **Owner** of a 20–200 person export unit (forging, casting, machining) | Floor dashboard, certificates, decisions | Unplanned stops cost ₹4,500/hour. Since 2026, EU buyers pay a carbon tax at the border (CBAM) and need *verified* data, or they fall back to costly default values and switch suppliers. |
+| **Owner** of a 20–200 person export unit (forging, casting, machining) | Factory Twin / floor dashboard, batch passports, decisions | Unplanned stops and wasted energy cost money they can't see per batch. Since 2026, EU importers of CBAM-covered goods either use default values or report actual emissions that an accredited verifier must verify, so suppliers who can show their evidence are easier to buy from. |
 | **Operator / fitter** | Phone sensor, watch alerts, Hindi/Marathi/Malwi briefings, voice notes | Hands stay on the machine, and the information arrives in their own language. |
-| **EU buyer** | QR → `/verify/…`, no account | Checks the claim with maths, not with trust. |
+| **EU buyer** | QR → batch passport (`/batch/…`), no account | Re-checks the signed evidence in their own browser instead of taking it on trust. |
 | **Bank / insurer / OEM** | Green-loan desk, scoped disclosure links | Lends and insures against evidence, not paperwork. |
 
 ## How the trust works
@@ -57,22 +57,22 @@ flowchart LR
   P[Phone / Linux edge box<br/>Ed25519 key never leaves it] -- signed, hash-chained records --> S[(Ledger)]
   S -- every minute --> M[Merkle root<br/>public anchor log] -- OpenTimestamps --> B[Bitcoin]
   S --> A[Agents<br/>maintenance · CBAM · root cause · parts] --> K{Skeptic auditor<br/>re-derives every number}
-  S --> Z[ZK proof<br/>Groth16: kg CO₂/part ≤ limit] --> C[Certificate + QR]
-  C --> V[Buyer's browser verifies:<br/>issuer sig · Merkle path · machine sig · ZK proof]
+  S --> Z[Batch attribution<br/>+ adversarial auditor] --> C[Batch passport + QR]
+  C --> V[Buyer's browser re-verifies:<br/>every record's hash · signature · chain link]
 ```
 
 * **Signed at the source.** `hash = sha256(body)` and `sig = Ed25519(hash)`. The record body is stored verbatim, and every body names the previous hash.
 * **Agents can't make numbers up.** Each claim cites ledger hashes. The auditor recomputes it from signed records and marks it *Verified*, *Mismatch* or *Uncited*. An LLM, when configured, only rewrites wording, and any number it adds is caught.
-* **Private by default.** The carbon and uptime proofs are Groth16 circuits (`zk/*.circom`): the buyer learns the claim is true, and nothing more.
+* **Private by default.** Optional Groth16 circuits (`zk/*.circom`) prove a carbon-intensity or uptime bound over committed inputs while hiding them. They prove the computation, not that the inputs were physically correct.
 
 ## Everything else that's built (supporting and roadmap)
 
 All 21 core features ([docs/FEATURES.md](docs/FEATURES.md)) and all 52 extended ideas ([docs/IDEAS.md](docs/IDEAS.md)) are implemented end to end, each with an API test. Highlights:
 
-* **Sense:** phone sensor (no install), a 20 s per-machine baseline, sound and vibration fault classes, time to failure, idle burn, Linux edge daemon (CT clamp, power factor, voltage, temperature), offline store-and-forward, room-noise reference, camera tachometer, oil level, magnetometer.
-* **Prove:** signed hash chain, Merkle anchoring, Bitcoin timestamps, ZK carbon and ZK uptime certificates, W3C Verifiable Credential export, offline certificate HTML, key rotation and revocation, witness co-signing, WebAuthn hardware binding, tamper heatmap, machine passport, 2036 capsule.
+* **Sense:** phone sensor (no install, phone-grade and experimental), a 20 s per-machine baseline, rule-based fault-class hypotheses, wear trend, idle burn, Linux edge daemon (CT clamp, power factor, voltage, temperature), offline store-and-forward, room-noise reference, camera tachometer, oil level, magnetometer.
+* **Prove:** signed hash chain, Merkle anchoring, Bitcoin timestamps, ZK carbon-intensity and uptime proofs, W3C Verifiable Credential export, offline verification HTML, key rotation and revocation, witness co-signing, WebAuthn hardware binding, tamper heatmap, machine passport, 2036 capsule.
 * **Decide:** maintenance, CBAM, root-cause and spare-parts agents, the skeptic auditor, agent disagreements, human sign-off (hash-chained), drift guard, counterfactuals, "ask your machine".
-* **Money:** EU border bill vs default values, India CCTS, tariff-aware scheduling, solar attribution, warranty claims, insurance dossier, verified-hour leasing, green-loan offers, invoice-linked certificates, supplier roll-up.
+* **Money:** EU border bill vs default values, India CCTS, tariff-aware scheduling, solar attribution, warranty claims, insurance dossier, verified-hour leasing, green-loan offers, invoice-linked passports, supplier roll-up.
 * **People & cluster:** Google sign-in with owner, operator and bank roles; invites; consent ledger; scoped disclosure links; Hindi, Marathi and Malwi voice; watch haptics and safety voice; SMS for feature phones; WhatsApp night guardian; fitter jobs; operator skill passports; cluster carbon map; pooled spares; grid demand response; ONDC trust badge; federated fault model.
 
 ### What's real and what's illustrative
