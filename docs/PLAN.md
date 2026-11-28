@@ -1,3 +1,20 @@
+# ☀️ STATUS (Sat 28 Nov, ~11:30 IST) — repositioned per review
+
+**Candor is now positioned as a factory evidence layer, with the Factory Twin as the demo.**
+- **Live:** https://candor-build2036.onrender.com. The home page is the public Factory Twin; no sign-in needed.
+- **Factory Twin** (`server/twin.py`, `web/factory.html`): one deterministic shift. It replays real NASA Milling machine signals and real UCI steel-plant meter load; the factory, orders, lots and output are synthetic and labelled.
+- **Batch attribution** with versioned factors and the methodology shown.
+- **Adversarial auditor**: 10 checks and 7 attack scenarios, each with an automated test.
+- **Buyer passport** (`/batch/B-0248`): per-record in-browser verification, claims withheld on quarantine, verifier role.
+- **Evaluation:** abnormal-condition score vs measured flank wear, median ρ 0.89 across 14 cases (weak cases shown).
+- **Docs:** README, `docs/PITCH.md` (3-minute script + judge Q&A), `docs/DATA.md` (sources, licences, checksums), `docs/AUDIT.md`; deck v2 at `docs/Candor_BUILD2036.pptx` / `.pdf`.
+- **Tests:** 30 groups pass; the browser smoke test covers the Twin, attacks and passports.
+- **No hardware needed.** A real sensor node is the pilot step in the pitch.
+
+**Left for you:** rehearse and record the 3-minute video (script in PITCH.md), then submit (repo + live link + deck + video) under Manufacturing Renaissance.
+
+---
+
 # ☀️ MORNING SUMMARY (Sat 28 Nov, updated ~07:15 IST)
 
 **Everything is built, tested and pushed** to `yugesh1111/candor` (all commits by Amritha S).
