@@ -24,10 +24,10 @@
 - A clean production install (runtime-only deps) boots and issues a real ZK certificate.
 - Premium "precision instrument" redesign across the app, plus phone-width layouts, dark mode, visible keyboard focus and input labels. [README](../README.md) has a judges' guide. [PITCH.md](PITCH.md) has the impact case and a 3-minute demo script. **The submission deck** is `docs/Candor_BUILD2036.pptx` (PDF alongside); rebuild it with `docs/deck/build_deck.js`.
 
-**Figma:** an empty file "Candor — design system" was created in your Figma drafts. Filling it was stopped when you interrupted that step, so nothing was drawn. Delete it or ask Claude to fill it.
+**Figma:** an empty file "Candor — design system" was created in your Figma drafts. Filling it was stopped when you interrupted that step, so nothing was drawn. It can be deleted.
 
 **What only you can do (in this order):**
-1. **Live link.** Render can't see the repo because it's private. Either make the repo public (GitHub → Settings → Change visibility) or give Render's GitHub app access to `candor`. Then Render → New → Blueprint → this repo; `render.yaml` does the rest. Or ask Claude to deploy once the repo is reachable.
+1. **Live link.** Render can't see the repo because it's private. Either make the repo public (GitHub → Settings → Change visibility) or give Render's GitHub app access to `candor`. Then Render → New → Blueprint → this repo; `render.yaml` does the rest.
 2. **Google sign-in.** Create an OAuth Web Client ID (console.cloud.google.com → Credentials). Add your live URL as an authorised JavaScript origin, then set `GOOGLE_CLIENT_ID` on Render. The demo logins work without it.
 3. **Optional:** `GEMINI_API_KEY` (agents write in plain language); `WHATSAPP_TOKEN` + `WHATSAPP_PHONE_ID` (real night alerts).
 4. **Record the demo video** using the script in PITCH.md. Use a real phone on a fan or motor for the sensor part.

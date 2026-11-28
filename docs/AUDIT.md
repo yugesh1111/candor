@@ -35,7 +35,7 @@
 | Hindi voice, watch, SMS, WhatsApp | **Keep, supporting** | Shows accessibility for low-IT factories. Not in the core demo. |
 
 ## P0 build plan for the full upgrade (what I build vs what needs your hands)
-| # | P0 item | Software (Claude) | Physical (you) |
+| # | P0 item | Software | Physical (you) |
 |---|---|---|---|
 | 1 | Physical sensor capture | ESP32 firmware: MPU6050 / ADXL345 + DS18B20 + PZEM-004T, signs each reading with Ed25519 (software; ESP32 signing hardware is RSA-only), monotonic counter, firmware hash, sensor ID | Wire the ~₹1,500 kit to a small motor or fan; flash the firmware |
 | 2 | Anomaly detection | Features RMS, peak, crest, kurtosis, FFT peaks, temperature trend, energy vs state; per-machine baseline; "abnormal condition" score | Run normal vs loaded or unbalanced (tape a coin on the fan blade) |
@@ -141,7 +141,7 @@ Quality: ● real logic on real data · ◐ real logic on simulated or illustrat
 ## Plan sized to the real deadline (~2.5 days)
 Hardware on hand: **ESP32 + fan + motor**. No temperature probe yet. Same-day options in Chennai (Ritchie Street) or 1-day delivery: MPU6050 (~₹150), INA219 (~₹150), DS18B20 (~₹60).
 
-| When | Software (Claude) | Hands-on (you) |
+| When | Software | Hands-on (you) |
 |---|---|---|
 | **Day 1** (today) | ESP32 firmware: Ed25519 signing in software, monotonic counter, firmware hash, works with just the ESP32 (internal temperature + motor state) and auto-uses MPU6050 / INA219 / DS18B20 if present. Batch / work-order model + QR. Adversarial auditor checks + tests. | Flash ESP32; buy sensors if possible |
 | **Day 2** | Batch attribution engine (versioned factors, yield, CN-code check). Batch passport with provenance classes and verifier status. Live attack console. Strip UI to the core 8; Roadmap tab for the rest. Rewrite claims (README, verify copy). | Build rig: fan with coin-imbalance; record normal vs abnormal runs; one real "batch" |
