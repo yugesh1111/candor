@@ -28,9 +28,29 @@ const OUT = process.argv[2] || null;
     if (u.startsWith("/verify")) { const bad = await q.locator(".check.bad").count(); if (bad) errs.push(`verify: ${bad} failed checks`); }
     await shot(q, u.split("/")[1] || "x"); await q.close();
   }
+  // Factory Twin: play, attack, passports (public, no sign-in)
+  const tw = await ctx.newPage(); watch(tw, "twin");
+  await tw.request.post(B + "/api/twin/reset");
+  await tw.goto(B + "/factory"); await tw.waitForTimeout(1500);
+  await tw.selectOption("#speed", "60"); await tw.click("#play"); await tw.waitForTimeout(1500); await tw.click("#skip");
+  await shot(tw, "twin-play", false);
+  for (const a of ["tamper_scrap", "missing_material", "energy_mismatch"]) { await tw.click(`[data-a=${a}]`); await tw.waitForTimeout(900); }
+  await shot(tw, "twin-attacks");
+  const st = await (await tw.request.get(B + "/api/twin/state")).json();
+  const want = { "B-0248": "evidence checked", "B-0249": "evidence checked", "B-0250": "quarantined", "B-0251": "calculated" };
+  for (const b of st.batches) if (want[b.batch] && want[b.batch] !== b.status) errs.push(`twin: ${b.batch} is ${b.status}, expected ${want[b.batch]}`);
+  for (const b of ["B-0248", "B-0250"]) {
+    await tw.goto(B + "/batch/" + b); await tw.waitForTimeout(1200); await tw.click("#vbtn"); await tw.waitForTimeout(2500);
+    const altered = await tw.locator("#vout .pill.bad").count();   // "altered" = a record of THIS batch failed
+    if ((b === "B-0250") !== (altered > 0)) errs.push(`passport ${b}: in-browser verification ${altered ? "found" : "missed"} alterations`);
+    await shot(tw, "passport-" + b);
+  }
+  await tw.request.post(B + "/api/twin/reset");
+  await tw.close();
+
   const s = await ctx.newPage(); watch(s, "sensor");
-  await s.goto(B + "/sensor"); await s.fill("#devid", "phone-smoke"); await s.click("#go");
-  await s.waitForTimeout(27000); await s.click("#part"); await s.waitForTimeout(6000);
+  await s.goto(B + "/sensor"); await s.fill("#devid", "phone-smoke-" + Date.now().toString(36)); await s.click("#go");
+  await s.waitForSelector("#live:not(.hidden)", { timeout: 60000 }); await s.click("#part"); await s.waitForTimeout(6000);
   const seq = +(await s.textContent("#seq")); if (!(seq >= 1)) errs.push("sensor signed no records");
   await shot(s, "sensor");
   for (const role of ["operator", "bank"]) {

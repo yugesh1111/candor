@@ -41,9 +41,11 @@
       <div id="demo" class="hidden">
         <div class="hr"></div>
         <p class="small muted" style="margin-top:0">Judges: try any role on a demo factory with five machines and three hours of signed history.</p>
-        <div class="roles">
+        <a href="/factory" class="btn primary" style="width:100%;justify-content:center;padding:12px;margin-bottom:10px">Open the Factory Twin, no sign-in needed →</a>
+        <div class="roles" style="grid-template-columns:repeat(4,1fr)">
           <button data-role="owner">Owner<small>full view</small></button>
           <button data-role="operator">Operator<small>shop floor</small></button>
+          <button data-role="verifier">Verifier<small>sign passports</small></button>
           <button data-role="bank">Bank<small>green loans</small></button>
         </div>
       </div>
@@ -75,6 +77,7 @@ const post = (u, b) => fetch(u, { method: "POST", headers: { "content-type": "ap
 const next = new URLSearchParams(location.search).get("next");
 function go(u) {
   if (u.role === "bank") return (location.href = "/bank");
+  if (u.role === "verifier") return (location.href = next && next.startsWith("/") ? next : "/factory#batches");
   location.href = next && next.startsWith("/") ? next : "/";
 }
 function onboard(u) { $("signin").classList.add("hidden"); $("onboard").classList.remove("hidden"); $("uname").textContent = (u.name || u.email).split(" ")[0]; }

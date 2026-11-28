@@ -1,0 +1,370 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Candor Factory Twin</title>
+<link rel="stylesheet" href="/static/candor.css">
+<link rel="icon" href="/static/icon.svg">
+<script src="/static/js/qrcode.js"></script>
+<style>
+  .wrapx { max-width: 1320px; margin: 0 auto; padding: 0 20px; }
+  .hero { display: flex; justify-content: space-between; align-items: end; gap: 20px; flex-wrap: wrap; margin: 26px 0 14px; }
+  .hero h1 { font-size: 30px; letter-spacing: -.02em; }
+  .hero p { margin: 6px 0 0; max-width: 760px; }
+  .controls { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .clock { font-family: "Geist Mono", monospace; font-size: 30px; letter-spacing: -.03em; min-width: 92px; text-align: right; }
+  .prov { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 14px; }
+  .quad { display: grid; grid-template-columns: 1.15fr 1fr; gap: 14px; }
+  @media (max-width: 1020px) { .quad { grid-template-columns: minmax(0, 1fr); } }
+  .quad > .panel { min-width: 0; }
+  .ptitle { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
+  .ptitle h3 { margin: 0 !important; }
+  #floor svg { width: 100%; height: auto; display: block; }
+  .m-body { transition: fill .3s, stroke .3s; }
+  .spin { transform-box: fill-box; transform-origin: center; }
+  .running .spin { animation: rot .6s linear infinite; }
+  @keyframes rot { to { transform: rotate(360deg); } }
+  .attention .m-body { stroke: var(--bad) !important; stroke-width: 2.5; }
+  .attention .halo { opacity: 1; animation: pulse 1.2s ease-in-out infinite; }
+  @keyframes pulse { 50% { opacity: .25; } }
+  .halo { opacity: 0; transition: opacity .3s; }
+  .tele canvas { height: 92px; }
+  .kv2 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-top: 10px; }
+  .kv2 div .v { font-family: "Geist Mono", monospace; font-size: 20px; }
+  .kv2 div .l { font-size: 11.5px; color: var(--muted); }
+  .prod { display: grid; grid-template-columns: repeat(4, 1fr); border: 1px solid var(--line); border-radius: var(--r-sm); }
+  .prod > div { padding: 12px; border-left: 1px solid var(--line); }
+  .prod > div:first-child { border-left: 0; }
+  @media (max-width: 640px) { .prod { grid-template-columns: repeat(2, 1fr); } .prod > div:nth-child(3) { border-left: 0; } .prod > div:nth-child(n+3) { border-top: 1px solid var(--line); } }
+  .prod .v { font-family: "Geist Mono", monospace; font-size: 22px; }
+  .prod .l { font-size: 11.5px; color: var(--muted); }
+  #stream { height: 330px; overflow: auto; font-size: 12.5px; }
+  .ev { display: grid; grid-template-columns: 44px 1fr auto; gap: 10px; padding: 7px 2px; border-bottom: 1px solid var(--line-2); align-items: start; }
+  .ev .t { font-family: "Geist Mono", monospace; color: var(--muted); }
+  .ev .h { font-family: "Geist Mono", monospace; font-size: 11px; color: var(--faint); white-space: nowrap; }
+  .ev.inc { background: var(--bad-soft); }
+  .ev.alert { background: var(--warn-soft); }
+  .ev.new { animation: fade .4s ease both; }
+  .attacks { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 10px; }
+  .atk { text-align: left; display: block; padding: 12px 14px; border-radius: var(--r-sm); }
+  .atk b { display: block; font-size: 13.5px; }
+  .atk span { display: block; font-size: 12px; color: var(--muted); font-weight: 400; margin-top: 3px; }
+  .atk.done { border-color: var(--bad); }
+  .bt td { vertical-align: middle; }
+  .status-ladder { display: inline-flex; gap: 4px; }
+  .result { border: 1px solid var(--line); border-radius: var(--r-sm); padding: 14px; margin-top: 12px; }
+  .timeline { position: relative; height: 34px; margin: 6px 0 2px; }
+  .timeline .bar { position: absolute; left: 0; right: 0; top: 15px; height: 4px; background: var(--line); border-radius: 2px; }
+  .timeline .fill { position: absolute; left: 0; top: 15px; height: 4px; background: var(--accent); border-radius: 2px; }
+  .timeline .mk { position: absolute; top: 9px; width: 2px; height: 16px; background: var(--ink-2); }
+  .timeline .mk.alert { background: var(--warn); }
+  .timeline .lab { position: absolute; top: -2px; font-size: 10.5px; color: var(--muted); transform: translateX(-50%); white-space: nowrap; }
+</style>
+</head>
+<body>
+<header class="top"><div class="wrap" style="max-width:1320px">
+  <a href="/factory" class="brand">Candor<i>.</i></a>
+  <span class="crumb">Factory Twin · Indore Components <span class="muted">(fictional)</span></span>
+  <nav class="links"><a href="/factory" class="on">Factory Twin</a><a href="#batches">Batch passports</a><a href="#evaluation">Evaluation</a><a href="/login">Sign in</a></nav>
+</div></header>
+
+<div class="wrapx">
+  <div class="hero">
+    <div>
+      <div class="label">Verifiable industrial intelligence</div>
+      <h1>One shift. Every machine event, meter reading and batch on the record.</h1>
+      <p class="muted">A virtual Indian machining unit replays real measured machine signals and real plant-load data through Candor's evidence layer. Watch the shift, then try to cheat it.</p>
+    </div>
+    <div class="controls">
+      <div class="clock" id="clock">07:30</div>
+      <button id="play" class="primary">▶ Play shift</button>
+      <select id="speed" aria-label="Playback speed" style="width:auto"><option value="2">2 min/s</option><option value="4" selected>4 min/s</option><option value="10">10 min/s</option><option value="60">1 h/s</option></select>
+      <button id="skip" class="ghost">Skip to end</button>
+      <button id="reset" class="ghost">Reset shift</button>
+    </div>
+  </div>
+
+  <div class="prov" id="prov"></div>
+  <div class="timeline" id="timeline"><div class="bar"></div><div class="fill" id="tfill"></div></div>
+
+  <div class="quad" style="margin-top:10px">
+    <div class="panel">
+      <div class="ptitle"><h3>Factory floor</h3><span class="small muted" id="floorNote">Mon 23 Nov · shift 08:00–16:00</span></div>
+      <div id="floor"></div>
+    </div>
+    <div class="panel tele">
+      <div class="ptitle"><h3>Telemetry</h3><span class="pill" id="telSrc">waiting</span></div>
+      <div class="label" style="margin-bottom:4px">Spindle vibration · measured signal, replayed</div>
+      <canvas id="trace"></canvas>
+      <div class="label" style="margin:10px 0 4px">Abnormal-condition score vs the machine's own baseline <span id="thrLabel"></span></div>
+      <canvas id="scores"></canvas>
+      <div class="kv2">
+        <div><div class="v" id="tCur">–</div><div class="l">Spindle current RMS (measured)</div></div>
+        <div><div class="v" id="tPlant">–</div><div class="l">Plant meter, last 15 min (kWh)</div></div>
+        <div><div class="v" id="tVB">–</div><div class="l">Flank wear VB, ground truth (not used by Candor)</div></div>
+      </div>
+    </div>
+    <div class="panel">
+      <div class="ptitle"><h3>Production</h3><span class="pill" id="pBatchStatus">–</span></div>
+      <div class="small muted" id="pWO" style="margin-bottom:10px">No active work order</div>
+      <div class="prod">
+        <div><div class="v" id="pBatch">–</div><div class="l">Batch</div></div>
+        <div><div class="v" id="pKwh">0.0</div><div class="l">Machine kWh (calculated)</div></div>
+        <div><div class="v" id="pGood">–</div><div class="l">Good units</div></div>
+        <div><div class="v" id="pScrap">–</div><div class="l">Scrap</div></div>
+      </div>
+      <div class="small" id="pLot" style="margin-top:10px"></div>
+      <div class="small" id="pNote" style="margin-top:6px"></div>
+    </div>
+    <div class="panel">
+      <div class="ptitle"><h3>Evidence stream</h3><span class="small muted" id="evCount">0 signed records</span></div>
+      <div id="stream"></div>
+    </div>
+  </div>
+
+  <div class="panel" style="margin-top:14px" id="attackPanel">
+    <div class="ptitle"><h3>Try to fool it</h3><span class="small muted">Each button performs a real manipulation against the ledger. Every scenario has an automated test.</span></div>
+    <div class="attacks" id="attacks"></div>
+    <div id="attackResult"></div>
+  </div>
+
+  <div class="panel" style="margin-top:14px" id="batches">
+    <div class="ptitle"><h3>Batch passports</h3><span class="small muted">Calculated → Evidence checked → Independently verified</span></div>
+    <table class="bt"><thead><tr><th>Batch</th><th>Machine</th><th>Window</th><th>Good / scrap</th><th>Machine kWh</th><th>kg CO₂e / good unit</th><th>Status</th><th></th></tr></thead><tbody id="btable"></tbody></table>
+  </div>
+
+  <div class="grid g2" style="margin:14px 0 60px" id="evaluation">
+    <div class="panel">
+      <h3>How good is the abnormal-condition score?</h3>
+      <div id="evalBody" class="small"></div>
+    </div>
+    <div class="panel">
+      <h3>What's real here, and what isn't</h3>
+      <div id="limits" class="small"></div>
+    </div>
+  </div>
+</div>
+
+<script type="module">
+const $ = (id) => document.getElementById(id);
+const j = (u, o) => fetch(u, o).then(async (r) => { const d = await r.json(); if (!r.ok) throw new Error(d.detail || r.status); return d; });
+const css = (v) => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+const ATK = {
+  tamper_scrap: ["The dishonest operator", "After B-0250 closes, edit its signed scrap count from 18 to 5."],
+  replay_sample: ["The replayed machine", "Re-send an old healthy CNC-02 reading as if it were new."],
+  sequence_gap: ["The deleted records", "CNC-02's node skips sequence numbers to hide readings."],
+  clock_rollback: ["The backdated note", "Append an 'inspected before the batch' note dated 14:10, after the fact."],
+  missing_material: ["The missing material", "Run batch B-0251 without scanning any material lot."],
+  energy_mismatch: ["The suspicious bill", "Hand-declare 9 kWh for B-0250, well below the machine evidence."],
+  expired_calibration: ["The expired calibration", "The lab withdraws CNC-02's accelerometer calibration from 14:30."],
+};
+const TYPE = { "meter.reading": "Plant meter reading", "machine.sample": "Machine reading", "work_order": "Work order received", "material.assign": "Material lot scanned",
+  "batch.open": "Batch started", "batch.output": "Output & scrap recorded", "batch.close": "Batch closed", "calibration": "Calibration certificate",
+  "maintenance.ack": "Abnormal condition acknowledged", "incident": "Auditor incident", "energy.declared": "Energy declared by hand", "calibration.withdrawn": "Calibration withdrawn" };
+
+let S, EV = [], TR = {}, clock = 0, playing = false, speed = 4, timer = null, shown = 0, scoreHist = {};
+const T0 = () => new Date(S.shift.date + "T07:30:00+05:30").getTime() / 1000, T1 = () => new Date(S.shift.date + "T16:05:00+05:30").getTime() / 1000;
+const hhmm = (ts) => new Date(ts * 1000).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", timeZone: "Asia/Kolkata" });
+
+async function load() {
+  [S, EV, TR] = await Promise.all([j("/api/twin/state"), j("/api/twin/events"), Object.keys(TR).length ? TR : j("/api/twin/traces")]);
+  $("thrLabel").textContent = `· alert at ${S.alert_score} (two readings in a row)`;
+  $("prov").innerHTML = [["Machine signals", "NASA Milling · real, replayed", "ok"], ["Plant meter", "UCI steel plant · real, replayed", "ok"],
+    ["Factory, orders, lots, output", "synthetic", ""], ["Signatures", "real Ed25519 · simulation keys", "acc"]]
+    .map(([a, b, c]) => `<span class="pill ${c}"><b style="font-weight:600">${a}</b>&nbsp;· ${b}</span>`).join("");
+  floorSvg(); timeline(); attacks(); batches(); evaluation(); limits();
+  if (!clock) clock = T0();
+  render(true);
+}
+
+// ---------------------------------------------------------------- floor
+function floorSvg() {
+  const m = (id, x, label) => `<g id="m-${id}" transform="translate(${x},40)">
+    <rect class="halo" x="-8" y="-8" width="176" height="136" rx="16" fill="none" stroke="var(--bad)" stroke-width="2"/>
+    <rect class="m-body" width="160" height="120" rx="10" fill="var(--raised)" stroke="var(--line)" stroke-width="1.5"/>
+    <rect x="16" y="16" width="128" height="58" rx="6" fill="var(--line-2)" stroke="var(--line)"/>
+    <g class="spin"><circle cx="80" cy="45" r="16" fill="none" stroke="var(--ink-2)" stroke-width="2.5" stroke-dasharray="6 5"/></g>
+    <circle cx="80" cy="45" r="4" fill="var(--ink-2)"/>
+    <text x="16" y="96" font-family="Geist" font-size="13" font-weight="600" fill="var(--ink)">${label}</text>
+    <text id="ms-${id}" x="16" y="111" font-family="Geist" font-size="11" fill="var(--muted)">idle</text></g>`;
+  $("floor").innerHTML = `<svg viewBox="0 0 640 260" role="img" aria-label="Factory floor: two CNC machines, a plant meter, a material rack and a quality bench">
+    <rect x="0" y="0" width="640" height="260" rx="10" fill="var(--surface)"/>
+    <g transform="translate(20,40)"><rect width="120" height="120" rx="10" fill="var(--raised)" stroke="var(--line)"/>
+      <text x="14" y="24" font-family="Geist" font-size="12" font-weight="600" fill="var(--ink)">Material rack</text>
+      <g id="lots"></g></g>
+    ${m("CNC-01", 160, "CNC-01")}${m("CNC-02", 340, "CNC-02")}
+    <g transform="translate(520,40)"><rect width="100" height="56" rx="10" fill="var(--raised)" stroke="var(--line)"/>
+      <text x="12" y="22" font-family="Geist" font-size="12" font-weight="600" fill="var(--ink)">Meter MTR-01</text>
+      <text id="meterV" x="12" y="42" font-family="Geist Mono" font-size="13" fill="var(--accent)">– kWh</text></g>
+    <g transform="translate(520,104)"><rect width="100" height="56" rx="10" fill="var(--raised)" stroke="var(--line)"/>
+      <text x="12" y="22" font-family="Geist" font-size="12" font-weight="600" fill="var(--ink)">Quality bench</text>
+      <text id="qcV" x="12" y="42" font-family="Geist Mono" font-size="11" fill="var(--muted)">awaiting batch</text></g>
+    <text x="20" y="200" font-family="Geist" font-size="11" fill="var(--muted)">Operator terminal</text>
+    <text id="opV" x="20" y="218" font-family="Geist" font-size="12.5" fill="var(--ink)">–</text>
+    <line x1="20" y1="232" x2="620" y2="232" stroke="var(--line)"/></svg>`;
+}
+
+function timeline() {
+  const t0 = T0(), t1 = T1(), pos = (ts) => `${((ts - t0) / (t1 - t0)) * 100}%`;
+  const marks = EV.filter((e) => ["batch.open", "batch.close", "maintenance.ack"].includes(e.m.type));
+  $("timeline").innerHTML = `<div class="bar"></div><div class="fill" id="tfill"></div>` + marks.map((e) =>
+    `<div class="mk ${e.m.type === "maintenance.ack" ? "alert" : ""}" style="left:${pos(e.ts)}" title="${hhmm(e.ts)} ${TYPE[e.m.type]} ${e.m.batch || ""}"></div>` +
+    (e.m.type === "batch.open" ? `<div class="lab" style="left:${pos(e.ts)}">${e.m.batch}</div>` : "")).join("");
+  $("timeline").onclick = (ev) => { const r = $("timeline").getBoundingClientRect(); clock = t0 + ((ev.clientX - r.left) / r.width) * (t1 - t0); render(true); };
+}
+
+// ---------------------------------------------------------------- render at the current virtual time
+function render(full) {
+  const vis = EV.filter((e) => e.ts <= clock);
+  $("clock").textContent = hhmm(clock);
+  $("tfill").style.width = `${Math.min(100, ((clock - T0()) / (T1() - T0())) * 100)}%`;
+  $("evCount").textContent = `${vis.length} signed records`;
+  // machines
+  const machineOf = {}; vis.forEach((e) => { if (e.m.type === "batch.open") machineOf[e.m.batch] = e.m.machine; });
+  for (const mach of ["CNC-01", "CNC-02"]) {
+    const g = $("m-" + mach); if (!g) continue;
+    const open = [...vis].reverse().find((e) => ["batch.open", "batch.close"].includes(e.m.type) && machineOf[e.m.batch] === mach);
+    const running = open && open.m.type === "batch.open";
+    const lastS = [...vis].reverse().find((e) => e.m.type === "machine.sample" && e.m.machine === mach);
+    const ack = running && vis.find((e) => e.m.type === "maintenance.ack" && e.m.batch === open.m.batch);
+    g.classList.toggle("running", !!running); g.classList.toggle("attention", !!ack);
+    $("ms-" + mach).textContent = running ? (ack ? `attention · ${open.m.batch}` : `running · ${open.m.batch}`) : "idle";
+    $("ms-" + mach).setAttribute("fill", ack ? css("--bad") : running ? css("--ok") : css("--muted"));
+  }
+  const lastMeter = [...vis].reverse().find((e) => e.m.type === "meter.reading");
+  $("meterV").textContent = lastMeter ? `${lastMeter.m.kwh.toFixed(1)} kWh` : "– kWh";
+  $("tPlant").textContent = lastMeter ? lastMeter.m.kwh.toFixed(1) : "–";
+  const lots = vis.filter((e) => e.m.type === "material.assign");
+  $("lots").innerHTML = lots.map((e, i) => `<g transform="translate(14,${36 + i * 24})"><rect width="92" height="18" rx="4" fill="var(--accent-soft)" stroke="var(--line)"/>
+    <text x="8" y="13" font-family="Geist Mono" font-size="11" fill="var(--accent-ink)">${e.m.lot} · ${e.m.lot_kg} kg</text></g>`).join("");
+  const lastOp = [...vis].reverse().find((e) => e.device === "twin-gateway");
+  $("opV").textContent = lastOp ? `${hhmm(lastOp.ts)} · ${TYPE[lastOp.m.type]}${lastOp.m.batch ? " · " + lastOp.m.batch : ""}` : "–";
+  // production
+  const lastOpen = [...vis].reverse().find((e) => e.m.type === "batch.open");
+  if (lastOpen) {
+    const b = lastOpen.m.batch, bev = vis.filter((e) => e.m.batch === b);
+    const wo = vis.find((e) => e.m.type === "work_order" && e.m.work_order === lastOpen.m.work_order);
+    const out = bev.find((e) => e.m.type === "batch.output"), closed = bev.find((e) => e.m.type === "batch.close");
+    const lot = bev.find((e) => e.m.type === "material.assign");
+    const kwh = bev.filter((e) => e.m.type === "machine.sample").reduce((a, e) => a + (e.m.kwh || 0), 0);
+    $("pBatch").textContent = b; $("pKwh").textContent = kwh.toFixed(1);
+    $("pGood").textContent = out ? out.m.good : "…"; $("pScrap").textContent = out ? out.m.scrap : "…";
+    $("pWO").textContent = wo ? `${wo.m.work_order} · ${wo.m.qty} × ${wo.m.product} for ${wo.m.buyer} · CN ${wo.m.cn_code}` : "";
+    $("pLot").innerHTML = lot ? `Material: <span class="mono">${lot.m.lot}</span> · ${lot.m.lot_kg} kg ${lot.m.material} · ${lot.m.supplier} <span class="pill">declared</span>` : `<span style="color:var(--bad)">No material lot linked</span>`;
+    const ack = bev.find((e) => e.m.type === "maintenance.ack" && !/Backdated/.test(e.m.note || ""));
+    $("pNote").innerHTML = ack ? `<span style="color:var(--warn)">${hhmm(ack.ts)} · ${ack.m.note}</span>` : "";
+    const bs = S.batches.find((x) => x.batch === b);
+    $("pBatchStatus").textContent = closed ? (bs ? bs.status : "closed") : "in progress";
+    $("pBatchStatus").className = "pill " + (closed && bs ? statusClass(bs.status) : "");
+    $("qcV").textContent = out ? `${out.m.good} ok · ${out.m.scrap} rej` : `${b} running`;
+  }
+  // telemetry
+  const lastS = [...vis].reverse().find((e) => e.m.type === "machine.sample");
+  if (lastS) {
+    const key = lastS.m.src.match(/case (\d+) run (\d+)/); const tr = key ? TR[`${key[1]}/${key[2]}`] : null;
+    $("telSrc").textContent = `${lastS.m.machine} · ${lastS.m.src}`; $("telSrc").className = "pill ok";
+    if (tr) drawLine($("trace"), tr, css("--ink-2"));
+    const hist = vis.filter((e) => e.m.type === "machine.sample" && e.m.machine === lastS.m.machine).slice(-40).map((e) => e.m.score);
+    drawScores($("scores"), hist, S.alert_score);
+    $("tCur").textContent = lastS.m.f.cur_rms ? lastS.m.f.cur_rms.toFixed(3) : "–";
+    $("tVB").textContent = lastS.m.vb_truth == null ? "n/a" : `${lastS.m.vb_truth} mm`;
+  }
+  // stream
+  if (full || vis.length !== shown) {
+    const items = vis.slice(-60).reverse();
+    $("stream").innerHTML = items.map((e, i) => {
+      const cls = e.m.type === "incident" ? "inc" : e.m.type === "maintenance.ack" ? "alert" : "";
+      return `<div class="ev ${cls} ${i < vis.length - shown && !full ? "new" : ""}"><span class="t">${e.t}</span>
+        <span><b style="font-weight:500">${TYPE[e.m.type] || e.m.type}</b>${e.m.batch ? " · " + e.m.batch : ""}${detail(e)}<div class="small muted">${e.who} · #${e.seq}</div></span>
+        <span class="h">${e.hash.slice(0, 10)}</span></div>`;
+    }).join("") || `<div class="muted small" style="padding:8px">Press play: events appear here as they're signed.</div>`;
+    shown = vis.length;
+  }
+}
+const statusClass = (s) => s === "independently verified" ? "ok" : s === "evidence checked" ? "ok" : s === "quarantined" ? "bad" : "warn";
+function detail(e) {
+  const m = e.m;
+  if (m.type === "meter.reading") return ` · <span class="mono">${m.kwh.toFixed(1)} kWh</span> ${m.interval}`;
+  if (m.type === "machine.sample") return ` · score <span class="mono" style="color:${m.score >= S.alert_score ? css("--bad") : "inherit"}">${m.score.toFixed(2)}</span> · sensor #${m.sid}`;
+  if (m.type === "batch.output") return ` · ${m.good} good, ${m.scrap} scrap`;
+  if (m.type === "material.assign") return ` · ${m.lot}, ${m.lot_kg} kg`;
+  if (m.type === "incident" || m.type === "calibration.withdrawn" || m.type === "energy.declared") return ` · <span style="color:var(--bad)">${m.detail || m.reason || m.note}</span>`;
+  if (m.type === "maintenance.ack") return ` · ${m.note}`;
+  return "";
+}
+function canvas(c, H) { const dpr = devicePixelRatio || 1, W = c.clientWidth; c.width = W * dpr; c.height = H * dpr; const g = c.getContext("2d"); g.scale(dpr, dpr); g.clearRect(0, 0, W, H); return [g, W, H]; }
+function drawLine(c, vals, color) {
+  const [g, W, H] = canvas(c, 92); const mn = Math.min(...vals), mx = Math.max(...vals);
+  g.strokeStyle = color; g.lineWidth = 1; g.beginPath();
+  vals.forEach((v, i) => { const x = (i / (vals.length - 1)) * W, y = H - 4 - ((v - mn) / (mx - mn || 1)) * (H - 8); i ? g.lineTo(x, y) : g.moveTo(x, y); }); g.stroke();
+}
+function drawScores(c, vals, thr) {
+  const [g, W, H] = canvas(c, 92); if (!vals.length) return;
+  const mx = Math.max(thr * 2, ...vals), y = (v) => H - 4 - (v / mx) * (H - 8), bw = W / 40;
+  g.strokeStyle = css("--faint"); g.setLineDash([3, 4]); g.beginPath(); g.moveTo(0, y(thr)); g.lineTo(W, y(thr)); g.stroke(); g.setLineDash([]);
+  vals.forEach((v, i) => { g.fillStyle = v >= thr ? css("--bad") : css("--accent"); g.fillRect(i * bw + 1, y(v), bw - 2, H - 4 - y(v)); });
+}
+
+// ---------------------------------------------------------------- playback
+function tick() {
+  clock = Math.min(T1(), clock + speed * 60 * 0.1);
+  render(false);
+  if (clock >= T1()) stop();
+}
+function stop() { playing = false; clearInterval(timer); $("play").textContent = clock >= T1() ? "↺ Replay shift" : "▶ Play shift"; }
+$("play").onclick = () => {
+  if (playing) return stop();
+  if (clock >= T1()) clock = T0();
+  playing = true; $("play").textContent = "❚❚ Pause"; timer = setInterval(tick, 100);
+};
+$("speed").onchange = (e) => (speed = +e.target.value);
+$("skip").onclick = () => { stop(); clock = T1(); render(true); $("play").textContent = "↺ Replay shift"; };
+$("reset").onclick = async () => { stop(); $("reset").disabled = true; await j("/api/twin/reset", { method: "POST" }); clock = 0; $("attackResult").innerHTML = ""; await load(); $("reset").disabled = false; };
+
+// ---------------------------------------------------------------- attacks
+function attacks() {
+  $("attacks").innerHTML = S.attacks.map((a) => `<button class="atk" data-a="${a}"><b>${ATK[a][0]}</b><span>${ATK[a][1]}</span></button>`).join("");
+  document.querySelectorAll("[data-a]").forEach((b) => (b.onclick = async () => {
+    b.disabled = true;
+    try {
+      const r = await j(`/api/twin/attack/${b.dataset.a}`, { method: "POST" });
+      b.classList.add("done");
+      const bad = r.audit.checks.filter((c) => c.status !== "pass");
+      $("attackResult").innerHTML = `<div class="result fade">
+        <div class="row between"><b>${ATK[r.attack][0]}</b><span class="pill ${statusClass(r.audit.status)}"><span class="dot"></span>${r.batch}: ${r.audit.status}</span></div>
+        <p class="small" style="margin:8px 0 4px"><span class="muted">What we did:</span> ${r.did}${r.result ? ` <span class="muted">Result:</span> ${r.result}` : ""}</p>
+        ${bad.map((c) => `<div class="claim" style="grid-template-columns:92px 1fr"><span class="pill ${c.status === "fail" ? "bad" : "warn"}">${c.status === "fail" ? "Failed" : "Flagged"}</span><div><b style="font-weight:500">${c.title}</b><div class="small">${c.detail}</div>${c.refs.length ? `<div class="cite">records ${c.refs.join(" · ")}</div>` : ""}</div></div>`).join("")}
+        <p class="small muted" style="margin:8px 0 0">History is never rewritten: the original records stay, and the finding is attached to the batch. <a href="/batch/${r.batch}">Open the ${r.batch} passport →</a></p></div>`;
+      EV = await j("/api/twin/events"); S = await j("/api/twin/state");
+      if (clock < T1()) { stop(); clock = T1(); }
+      render(true); batches(); timeline();
+    } catch (e) { $("attackResult").innerHTML = `<p class="small" style="color:var(--bad)">${e.message}</p>`; b.disabled = false; }
+  }));
+}
+
+function batches() {
+  $("btable").innerHTML = S.batches.map((b) => `<tr><td><b>${b.batch}</b></td><td>${b.machine}</td><td class="mono">${b.window[0]}–${b.window[1]}</td>
+    <td class="mono">${b.good} / ${b.scrap}</td><td class="mono">${b.kwh}</td><td class="mono">${b.status === "quarantined" ? `<span style="color:var(--bad)">withheld</span>` : (b.per_good_unit_kg ?? "–")}</td>
+    <td><span class="pill ${statusClass(b.status)}"><span class="dot"></span>${b.status}</span></td>
+    <td><a class="btn" href="/batch/${b.batch}">Passport →</a></td></tr>`).join("");
+}
+
+function evaluation() {
+  const e = S.evaluation;
+  $("evalBody").innerHTML = `<p>Each machine gets a baseline from its own first runs, so no fleet-wide training data is needed. We tested the score against <b>measured flank wear</b> in the NASA Milling dataset.</p>
+    <div class="readout" style="margin:10px 0"><div class="v">ρ ${e.median_spearman}</div><div class="l">median Spearman rank correlation, ${e.cases.length} cases, ${e.runs} runs</div></div>
+    <div class="row" style="gap:6px">${e.cases.map((c) => `<span class="pill ${c.spearman < 0.3 ? "bad" : ""}" title="${c.n} runs">case ${c.case}: <span class="mono">${c.spearman}</span></span>`).join("")}</div>
+    <p class="muted" style="margin-top:8px">${e.statement} Weak cases are shown, not hidden.</p>`;
+}
+function limits() {
+  $("limits").innerHTML = Object.entries(S.provenance).map(([k, v]) => `<p><b>${k.replace("_", " ")}:</b> ${v}</p>`).join("") +
+    `<p><b>Not claimed:</b> that a real factory was monitored, that real savings were achieved, industrial predictive-maintenance accuracy, or that any output is a CBAM certificate. ${S.method.cbam_note}</p>
+     <p><b>What a signature proves:</b> a record hasn't changed since the device's key signed it. It doesn't prove the reading was physically true. That's why Candor also checks calibration, counters, clocks and energy reconciliation.</p>`;
+}
+
+addEventListener("resize", () => render(true));
+load();
+</script>
+</body>
+</html>
