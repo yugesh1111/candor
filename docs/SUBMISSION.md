@@ -30,7 +30,7 @@ https://youtu.be/OQysD1klWu4
 https://candor-build2036.onrender.com
 ```
 
-**Upload your Solution Deck/PPT:** `docs/Candor_BUILD2036_Hack2skill.pdf` (17 slides, about 2.3 MB, under the 5 MB limit). It is built on Hack2skill's official BUILD 2036 Prototype Submission template (`docs/deck/BUILD2036_template.pptx`): the same backgrounds, header band, Poppins headings and slide order, with the snapshots slide repeated three times (buyer, owner, evidence core). The editable version is `docs/Candor_BUILD2036_Hack2skill.pptx`. To change the video link, run `YOUTUBE_URL=<link> python3 docs/deck/build_h2s_deck.py` and re-export the PDF. The pitch-style deck `docs/Candor_BUILD2036.pdf` is still there as a backup.
+**Upload your Solution Deck/PPT:** `docs/Candor_BUILD2036_Hack2skill.pdf` (17 slides, about 2.0 MB, under the 5 MB limit). It is built on Hack2skill's official BUILD 2036 Prototype Submission template (`docs/deck/BUILD2036_template.pptx`) and keeps its look: the same backgrounds, header band, headings in the template's own boxes, Poppins grey body text and dark-red bullets on white, in the same slide order, with the snapshots slide repeated three times (buyer, owner, evidence core). The editable version is `docs/Candor_BUILD2036_Hack2skill.pptx`. To change the video link, run `YOUTUBE_URL=<link> python3 docs/deck/build_h2s_deck.py` and re-export the PDF. The pitch-style deck `docs/Candor_BUILD2036.pdf` is still there as a backup.
 
 > Before you press Submit, open the deployed link once. The free host sleeps and takes about a minute to wake, and judges should land on a running app. Then press **Reset shift**.
 
