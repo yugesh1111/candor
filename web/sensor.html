@@ -116,7 +116,7 @@
       <div class="row" style="margin-top:10px">
         <button id="recal" class="small">Re-learn baseline</button>
         <button id="offline" class="small">Simulate network loss</button>
-        <a id="dash" class="btn small" href="/">Open dashboard →</a>
+        <a id="dash" class="btn small" href="/floor">Open dashboard →</a>
       </div>
     </div>
   </section>
@@ -369,7 +369,7 @@ $("say").onclick = async () => {
   const v = speechSynthesis.getVoices().find((v) => v.lang.startsWith("hi")); if (v) u.voice = v;
   speechSynthesis.cancel(); speechSynthesis.speak(u);
 };
-$("dash").href = "/#" + deviceId;
+$("dash").href = "/floor#" + deviceId;
 
 // ---------------------------------------------------------------- listen like a fitter (#29)
 // Sonify what the model hears: one tone per audio band, louder where the machine deviates from its

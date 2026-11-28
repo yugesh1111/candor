@@ -46,7 +46,7 @@ def test_public_endpoints(c):
     assert c.get("/api/config").status_code == 200
     assert c.get("/api/devices").status_code == 401           # factory data is private
     assert c.get("/api/devices/cnc-07/passport").status_code == 200  # passport is public by design
-    for page in ["/", "/login", "/sensor", "/watch", "/settings", "/bank", "/passport/cnc-07", "/verify/x"]:
+    for page in ["/", "/floor", "/factory", "/login", "/sensor", "/watch", "/settings", "/bank", "/passport/cnc-07", "/verify/x"]:
         assert c.get(page).status_code == 200, page
 
 

@@ -14,7 +14,7 @@ const OUT = process.argv[2] || null;
   const shot = async (p, name, full = true) => OUT && p.screenshot({ path: `${OUT}/${name}.png`, fullPage: full });
   const ctx = await b.newContext({ viewport: { width: 1440, height: 1000 }, permissions: ["microphone"] });
   const p = await ctx.newPage(); watch(p, "owner");
-  await p.goto(B + "/login"); await p.click("[data-role=owner]"); await p.waitForURL(B + "/"); await p.waitForTimeout(3000);
+  await p.goto(B + "/login"); await p.click("[data-role=owner]"); await p.waitForURL(B + "/floor"); await p.waitForTimeout(3000);
   await p.fill("#q", "why so much idling?"); await p.click("#askb"); await p.waitForTimeout(600);
   await shot(p, "overview", false);
   for (const t of ["agents", "carbon", "money", "integrity", "decisions"]) { await p.click(`[data-t=${t}]`); await p.waitForTimeout(1200); await shot(p, "tab-" + t); }

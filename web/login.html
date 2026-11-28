@@ -78,7 +78,7 @@ const next = new URLSearchParams(location.search).get("next");
 function go(u) {
   if (u.role === "bank") return (location.href = "/bank");
   if (u.role === "verifier") return (location.href = next && next.startsWith("/") ? next : "/factory#batches");
-  location.href = next && next.startsWith("/") ? next : "/";
+  location.href = next && next.startsWith("/") ? next : "/floor";
 }
 function onboard(u) { $("signin").classList.add("hidden"); $("onboard").classList.remove("hidden"); $("uname").textContent = (u.name || u.email).split(" ")[0]; }
 async function afterLogin(res) { if (res.needs_onboarding) onboard(res.user); else go(res.user); }

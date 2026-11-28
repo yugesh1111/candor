@@ -124,9 +124,9 @@ def _access(request: Request, device_id: str, *roles: str) -> dict:
 
 
 # ---------------------------------------------------------------- pages
-PAGES = {"/factory": "factory.html", "/": "index.html", "/sensor": "sensor.html", "/watch": "watch.html", "/login": "login.html", "/bank": "bank.html", "/settings": "settings.html", "/tags": "tags.html", "/cluster": "cluster.html"}
+PAGES = {"/": "factory.html", "/factory": "factory.html", "/floor": "index.html", "/sensor": "sensor.html", "/watch": "watch.html", "/login": "login.html", "/bank": "bank.html", "/settings": "settings.html", "/tags": "tags.html", "/cluster": "cluster.html"}
 for route, page in PAGES.items():
-    app.add_api_route(route, (lambda p=page: FileResponse(WEB / p)), methods=["GET"], include_in_schema=False)
+    app.add_api_route(route, (lambda p=page: FileResponse(WEB / p)), methods=["GET", "HEAD"], include_in_schema=False)
 
 
 @app.get("/verify/{cert_id}", include_in_schema=False)
