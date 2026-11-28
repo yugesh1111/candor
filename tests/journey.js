@@ -72,7 +72,8 @@ const api = async (ctx, path, method = "GET") => (await (method === "GET" ? ctx.
   await v.goto(B + "/login?next=/batch/B-0250"); await v.click("[data-role=verifier]"); await v.waitForURL(/batch\/B-0250/); await v.waitForTimeout(1200);
   await v.waitForSelector("#sign", { timeout: 20000 }).catch(() => {});
   ok(await v.isVisible("#sign"), "verifier sees 'Sign as independent verifier' on a clean batch");
-  await v.click("#sign"); await v.waitForTimeout(1200);
+  await v.click("#sign");
+  await v.waitForFunction(() => document.querySelectorAll(".step.on").length === 3, null, { timeout: 20000 }).catch(() => {});
   ok((await v.locator(".step.on").count()) === 3, "after signing: ladder reaches Independently verified");
   ok(((await api(ctx, "/api/twin/state")).batches.find((x) => x.batch === "B-0250")).status === "independently verified", "API status 'independently verified'");
   const blocked = await vctx.request.post(B + "/api/twin/batches/B-0248/verify");
