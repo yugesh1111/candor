@@ -74,7 +74,7 @@
   <main>
     <div class="head">
       <div><div id="mkind" class="label" style="margin-bottom:6px"></div><h1 id="mname">–</h1><div id="mmeta" class="small muted" style="margin-top:4px"></div></div>
-      <div class="row"><select id="lang" style="width:auto;padding:6px 8px"><option value="hi">हिंदी</option><option value="mr">मराठी</option><option value="malwi">मालवी</option></select><button id="speak" class="ghost">Spoken briefing</button><a id="passlink" class="btn" href="#">Machine passport</a></div>
+      <div class="row"><select id="lang" aria-label="Briefing language" style="width:auto;padding:6px 8px"><option value="hi">हिंदी</option><option value="mr">मराठी</option><option value="malwi">मालवी</option></select><button id="speak" class="ghost">Spoken briefing</button><a id="passlink" class="btn" href="#">Machine passport</a></div>
     </div>
 
     <div class="readouts">
@@ -86,7 +86,7 @@
 
     <div class="chartbox">
       <div class="row between"><span class="label">Health · last 3 hours</span><span id="chain-mini" class="pill"></span></div>
-      <canvas id="chart" style="margin-top:10px;height:170px"></canvas>
+      <canvas id="chart" role="img" aria-label="Machine health over the last three hours" style="margin-top:10px;height:170px"></canvas>
       <div class="legend"><span><i style="background:var(--accent)"></i>Health</span><span><i style="background:var(--warn-soft);height:8px"></i>Idling</span><span><i style="background:var(--bad)"></i>Fault heard</span><span><i style="background:var(--faint)"></i>Alarm line</span></div>
     </div>
 
@@ -103,7 +103,7 @@
       <div class="grid g2">
         <div class="panel">
           <h3>Ask this machine</h3>
-          <div class="row" style="flex-wrap:nowrap"><input id="q" placeholder="Why so much idling?  ·  कब रुकेगी?"><button id="askb">Ask</button></div>
+          <div class="row" style="flex-wrap:nowrap"><input id="q" aria-label="Ask this machine a question" placeholder="Why so much idling?  ·  कब रुकेगी?"><button id="askb">Ask</button></div>
           <div id="ans" class="answer small" style="margin-top:10px"></div>
           <p class="small muted" style="margin:8px 0 0">Answers come only from signed records, and every line cites them.</p>
         </div>

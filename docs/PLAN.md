@@ -1,11 +1,13 @@
-# ☀️ MORNING SUMMARY (Sat 28 Nov, ~05:05 IST)
+# ☀️ MORNING SUMMARY (Sat 28 Nov, updated ~07:15 IST)
 
 **Everything is built, tested and pushed** to `yugesh1111/candor` (all commits by Amritha S).
 - **21/21 core features** ([FEATURES.md](FEATURES.md)) and **52/52 extended ideas** ([IDEAS.md](IDEAS.md)) work end to end.
 - `python3 -m pytest -q tests`: **12 test groups pass**, covering every API.
 - `node tests/smoke.js`: every page, every role and every dashboard tab in a real browser, with **no errors**.
 - A clean production install (runtime-only deps) boots and issues a real ZK certificate.
-- Premium "precision instrument" redesign across the app. [README](../README.md) has a judges' guide. [PITCH.md](PITCH.md) has the impact case and a 3-minute demo script. **The submission deck** is `docs/Candor_BUILD2036.pptx` (PDF alongside); rebuild it with `docs/deck/build_deck.js`.
+- Premium "precision instrument" redesign across the app, plus phone-width layouts, dark mode, visible keyboard focus and input labels. [README](../README.md) has a judges' guide. [PITCH.md](PITCH.md) has the impact case and a 3-minute demo script. **The submission deck** is `docs/Candor_BUILD2036.pptx` (PDF alongside); rebuild it with `docs/deck/build_deck.js`.
+
+**Figma:** an empty file "Candor — design system" was created in your Figma drafts. Filling it was stopped when you interrupted that step, so nothing was drawn. Delete it or ask Claude to fill it.
 
 **What only you can do (in this order):**
 1. **Live link.** Render can't see the repo because it's private. Either make the repo public (GitHub → Settings → Change visibility) or give Render's GitHub app access to `candor`. Then Render → New → Blueprint → this repo; `render.yaml` does the rest. Or ask Claude to deploy once the repo is reachable.
@@ -54,3 +56,5 @@ signed bytes. No canonicalisation mismatches between JS and Python.
 - 2026-11-28 04:36 IST — Wave 3 (#25 #27 #29 #34 #36 #48 #49 #63 #72) and wave 4 money/agents (#41 #42 #43 #45 #46 #53 #54 #55 #56 #57 #58) built, tested, pushed. New Money tab. tests/smoke.js is the browser check (start server on :8011 with CANDOR_OTS=0, then NODE_PATH=$(npm root -g) node tests/smoke.js).
 - 2026-11-28 04:42 IST — Wave 5 people & cluster (#60 #61 #62 #64 #65 #66 #67 #68 #69 #70 #71) built, tested, pushed. New /cluster page; settings gained phones, SMS simulator, night guardian outbox, ONDC badge, operator skill passports. Seed now has 3 factories (pfw + anonymised u2/u3) and shift operators.
 - 2026-11-28 04:49 IST — Wave 6 sensing & trust (#22 #23 #24 #26 #28 #32 #33 #35 #37 #40) built, tested, pushed. New ZK circuit zk/uptime.circom; offline certificate HTML; WebAuthn hardware binding; witness co-signing; scoped disclosure links. ALL 52 IDEAS NOW BUILT (each with an API test; phone-only sensors #23/#24/#26/#33 need a real phone to exercise, their server paths are tested).
+
+- 2026-11-28 07:15 IST: Check-ins. All items were already ✅. Accessibility pass (focus-visible, aria-labels, reduced motion). Tests 12/12, browser smoke test OK, clean boot of `uvicorn server.app:app` OK. Figma fill skipped (user interrupted the step).

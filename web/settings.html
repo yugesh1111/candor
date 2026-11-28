@@ -23,17 +23,17 @@
   <div class="card">
     <h3>Who can see your data</h3>
     <p class="small muted" style="margin-top:0">Share your green-loan score with a lender. They see scores only, never raw readings, and you can revoke access at any time. Every grant is logged.</p>
-    <div class="row" style="flex-wrap:nowrap"><input id="grantee" placeholder="lender@bank.example"><button id="grant" class="primary">Share</button></div>
+    <div class="row" style="flex-wrap:nowrap"><input id="grantee" aria-label="Lender email" placeholder="lender@bank.example"><button id="grant" class="primary">Share</button></div>
     <table style="margin-top:12px"><thead><tr><th>Lender</th><th>Since</th><th></th></tr></thead><tbody id="consents"></tbody></table>
   </div>
   <div class="card">
     <h3>Phones for SMS and WhatsApp</h3>
     <p class="small muted" style="margin-top:0">Owners without a smartphone text <span class="mono">STATUS</span> to the Candor number. At night, alerts go to these numbers on WhatsApp.</p>
-    <div class="row" style="flex-wrap:nowrap"><input id="ph" placeholder="+91 98…"><input id="phn" placeholder="Name"><button id="addph">Add</button></div>
+    <div class="row" style="flex-wrap:nowrap"><input id="ph" aria-label="Phone number" placeholder="+91 98…"><input id="phn" aria-label="Name for this phone" placeholder="Name"><button id="addph">Add</button></div>
     <table style="margin-top:10px"><tbody id="phones"></tbody></table>
     <div class="hr"></div>
     <div class="label" style="margin-bottom:6px">Try it: send an SMS</div>
-    <div class="row" style="flex-wrap:nowrap"><input id="smsfrom" class="mono" value="+919800000001"><input id="smsbody" value="STATUS"><button id="smsgo">Send</button></div>
+    <div class="row" style="flex-wrap:nowrap"><input id="smsfrom" aria-label="SMS sender number" class="mono" value="+919800000001"><input id="smsbody" aria-label="SMS text" value="STATUS"><button id="smsgo">Send</button></div>
     <pre id="smsout" class="small mono" style="white-space:pre-wrap;margin:8px 0 0"></pre>
   </div>
   <div class="card">
@@ -45,7 +45,7 @@
     <h3>Verified trust badge (ONDC / Udyam listings)</h3>
     <p class="small muted" style="margin-top:0">Embed it on your listings. It links to a signed statement of real, verified capacity.</p>
     <img id="badge" alt="Candor verified badge" style="display:block;margin:8px 0">
-    <input id="badgecode" class="mono" readonly>
+    <input id="badgecode" aria-label="Badge embed code" class="mono" readonly>
   </div>
   <div class="card">
     <h3>Operator skill passports</h3>
