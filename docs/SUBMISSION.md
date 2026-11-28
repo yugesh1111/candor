@@ -26,7 +26,7 @@ https://github.com/yugesh1111/candor
 https://candor-build2036.onrender.com
 ```
 
-**Upload your Solution Deck/PPT:** `docs/Candor_BUILD2036.pdf` (11 slides, about 1.2 MB, under the 5 MB limit). If you must use Hack2skill's template, copy the slides into it and export it as a PDF.
+**Upload your Solution Deck/PPT:** `docs/Candor_BUILD2036_Hack2skill.pdf` (13 slides, about 1.5 MB, under the 5 MB limit). It follows the order of Hack2skill's Prototype/MVP template: team & problem, brief, opportunities, features, process flow, wireframes, architecture, technologies, cost, MVP snapshots, future development, links, thank you. The editable version is `docs/Candor_BUILD2036_Hack2skill.pptx`; to add the YouTube link, rebuild with `YOUTUBE_URL=<link> node docs/deck/build_template_deck.js`. The pitch-style deck `docs/Candor_BUILD2036.pdf` is still available as a backup.
 
 > Before you press Submit, open the deployed link once. The free host sleeps and takes about a minute to wake, and judges should land on a running app. Then press **Reset shift**.
 
