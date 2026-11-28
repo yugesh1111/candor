@@ -37,7 +37,7 @@
   .stack { display: flex; height: 16px; border-radius: 4px; overflow: hidden; background: var(--line-2); }
   .stack span { height: 100%; border-right: 1px solid var(--surface); }
   .wi { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-bottom: 10px; } .wi select { width: auto; }
-  .flash { animation: flash 1.2s ease-out; } @keyframes flash { 0% { background: var(--bad-soft); } 100% { background: transparent; } }
+  .flash { animation: flash 1.6s ease-out; border-radius: 50%; } @keyframes flash { 0% { box-shadow: 0 0 0 0 var(--bad); background: var(--bad-soft); } 100% { box-shadow: 0 0 0 26px transparent; background: transparent; } }
 </style>
 </head>
 <body>
@@ -87,7 +87,7 @@
   <p class="note7" id="foot"></p>
 </div>
 <script type="module">
-import { $, j, post, inr, lakh, esc, ring, meter, header, miniBox, gradeTone, short, CSS } from "/static/js/ui.js";
+import { $, j, post, inr, lakh, esc, ring, setRing, meter, header, miniBox, gradeTone, short, CSS } from "/static/js/ui.js";
 $("css7").textContent = CSS; $("hdr").innerHTML = header("/buyer");
 $("liveFrame").src = "/factory?embed=floor";
 let last = null, lastScore = null;
@@ -98,7 +98,7 @@ const C7 = ["#b0522a", "#1d7a4f", "#3b6ea5", "#8a5cb5", "#a36500", "#5b8c8c", "#
 function render(R) {
   const c = R.credibility;
   $("asof").textContent = `As of the replayed shift, ${R.as_of}.`;
-  $("ring").innerHTML = ring(c.score, { label: c.score, sub: "of 100", toneName: gradeTone(c.grade) || "acc" });
+  setRing($("ring"), c.score, { label: c.score, sub: "of 100", toneName: gradeTone(c.grade) || "acc" });
   $("grade").innerHTML = `<span class="pill ${gradeTone(c.grade)}">Grade ${c.grade}</span>`;
   $("credLine").textContent = c.summary;
   if (lastScore != null && c.score < lastScore) { $("ring").classList.add("flash"); setTimeout(() => $("ring").classList.remove("flash"), 1300); }

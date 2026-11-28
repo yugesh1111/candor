@@ -21,6 +21,23 @@ export function ring(value, { size = 168, stroke = 12, label = "", sub = "", ton
     ${sub ? `<text x="50%" y="66%" text-anchor="middle" class="ring-s">${esc(sub)}</text>` : ""}</svg>`;
 }
 
+// Draw a ring once, then animate it: from empty on first paint, from its previous value on later updates.
+export function setRing(el, value, opts = {}) {
+  const old = el.querySelector("svg");
+  if (!old) {
+    el.innerHTML = ring(value, opts);
+    const arc = el.querySelectorAll("circle")[1], c = +arc.getAttribute("stroke-dasharray"), off = arc.getAttribute("stroke-dashoffset");
+    arc.style.strokeDashoffset = c; requestAnimationFrame(() => requestAnimationFrame(() => (arc.style.strokeDashoffset = off)));
+    const t = el.querySelector(".ring-v"), to = +value; let k = 0;
+    if (!isNaN(to)) { const step = () => { k = Math.min(1, k + 0.035); t.textContent = Math.round(to * (1 - Math.pow(1 - k, 3))); if (k < 1) requestAnimationFrame(step); }; requestAnimationFrame(step); }
+    return;
+  }
+  const tmp = document.createElement("div"); tmp.innerHTML = ring(value, opts);
+  const arcNew = tmp.querySelectorAll("circle")[1], arc = old.querySelectorAll("circle")[1];
+  arc.setAttribute("stroke", arcNew.getAttribute("stroke")); arc.style.strokeDashoffset = arcNew.getAttribute("stroke-dashoffset");
+  old.querySelector(".ring-v").textContent = opts.label ?? value;
+}
+
 // A horizontal meter: points of max, coloured by share.
 export function meter(points, max, t) {
   const pct = Math.max(0, Math.min(100, 100 * points / max));

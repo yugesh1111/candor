@@ -50,6 +50,22 @@ const OUT = process.argv[2] || null;
   await tw.request.post(B + "/api/twin/reset");
   await tw.close();
 
+  // Wave 7: Supplier Room, Machine Doctor, camera witness and Who benefits, in light and dark themes
+  for (const scheme of ["light", "dark"]) {
+    const c7 = await b.newContext({ viewport: { width: 1440, height: 1000 }, colorScheme: scheme });
+    for (const [u, ready] of [["/buyer", "#ring svg"], ["/doctor", "#machineSvg svg"], ["/camera?demo=1", "#demoBtn"], ["/impact", "#map svg"]]) {
+      const q = await c7.newPage(); watch(q, `${u} ${scheme}`); await q.goto(B + u);
+      await q.waitForSelector(ready, { timeout: 60000 }).catch(() => errs.push(`${u} (${scheme}): ${ready} never rendered`));
+      if (u === "/buyer" && scheme === "light") {
+        const v = +(await q.textContent("#ring .ring-v")); if (!(v > 0 && v <= 100)) errs.push(`buyer: credibility ${v}`);
+        await q.fill("#mini input", "Will NF-2612 be late?"); await q.click("#mini form button");
+        await q.waitForSelector("#mini .mini-a", { timeout: 30000 }).catch(() => errs.push("buyer: Candor Mini gave no answer"));
+      }
+      await q.waitForTimeout(1500); await shot(q, `w7${u.split("?")[0].replace("/", "-")}-${scheme}`, false); await q.close();
+    }
+    await c7.close();
+  }
+
   const s = await ctx.newPage(); watch(s, "sensor");
   await s.goto(B + "/sensor"); await s.fill("#devid", "phone-smoke-" + Date.now().toString(36)); await s.click("#go");
   await s.waitForSelector("#live:not(.hidden)", { timeout: 60000 }); await s.click("#part"); await s.waitForTimeout(6000);
