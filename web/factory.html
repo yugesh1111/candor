@@ -119,6 +119,7 @@
     </div>
     <div class="panel">
       <div class="ptitle"><h3>Evidence stream</h3><span class="small muted" id="evCount">0 signed records</span></div>
+      <div id="highlights" class="row" style="gap:6px;margin-bottom:8px"></div>
       <div id="stream"></div>
     </div>
   </div>
@@ -272,10 +273,13 @@ function render(full) {
   }
   // stream
   if (full || vis.length !== shown) {
-    const items = vis.slice(-60).reverse();
+    const items = [...vis].reverse();   // the whole shift, newest first (the panel scrolls)
+    const hl = vis.filter((e) => ["maintenance.ack", "incident", "calibration.withdrawn", "energy.declared"].includes(e.m.type));
+    $("highlights").innerHTML = hl.map((e) => `<a href="#" class="pill ${e.m.type === "maintenance.ack" ? "warn" : "bad"}" data-jump="${e.hash}">${e.t} · ${TYPE[e.m.type]}${e.m.batch ? " · " + e.m.batch : ""}</a>`).join("");
+    document.querySelectorAll("[data-jump]").forEach((a) => (a.onclick = (ev) => { ev.preventDefault(); const el = document.querySelector(`[data-h="${a.dataset.jump}"]`); if (el) el.scrollIntoView({ block: "center", behavior: "smooth" }); }));
     $("stream").innerHTML = items.map((e, i) => {
       const cls = e.m.type === "incident" ? "inc" : e.m.type === "maintenance.ack" ? "alert" : "";
-      return `<div class="ev ${cls} ${i < vis.length - shown && !full ? "new" : ""}"><span class="t">${e.t}</span>
+      return `<div class="ev ${cls} ${i < vis.length - shown && !full ? "new" : ""}" data-h="${e.hash}"><span class="t">${e.t}</span>
         <span><b style="font-weight:500">${TYPE[e.m.type] || e.m.type}</b>${e.m.batch ? " · " + e.m.batch : ""}${detail(e)}<div class="small muted">${e.who} · #${e.seq}</div></span>
         <span class="h">${e.hash.slice(0, 10)}</span></div>`;
     }).join("") || `<div class="muted small" style="padding:8px">Press play: events appear here as they're signed.</div>`;
