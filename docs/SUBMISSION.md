@@ -4,14 +4,14 @@
 
 **Challenges:** Manufacturing Renaissance
 
-**Prototype Brief** (1017/1024 characters)
+**Prototype Brief** (965/1024 characters)
 ```
-Candor is a factory evidence layer for Indian MSME exporters. Every machine reading, energy-meter reading and operator action is signed (Ed25519) and hash-chained the moment it happens, and tied to a production batch. Candor flags abnormal machine condition against each machine's own baseline, attributes energy and emissions to each batch, and runs an adversarial auditor (10 checks) that catches edited, replayed, deleted or backdated records, missing material, expired calibration and energy that doesn't reconcile. Buyers open a batch passport and re-verify every record in their own browser; a tampered batch is quarantined and its claim withheld. Try the public Factory Twin (no sign-in): one shift replaying real NASA milling signals and real steel-plant energy. A deferred tool change raises energy per good part by 57%; seven attack buttons show each manipulation caught. Deployable on existing machines: a ₹5k phone per machine, a clamp meter per plant. Not a CBAM certificate: it makes claims inspectable.
+Candor is a factory evidence layer for Indian MSME exporters. A ₹5k phone per machine, a clamp meter per plant and operator scans sign (Ed25519) and hash-chain every reading, camera frame and meeting promise where it happens. For the buyer, the Supplier Room shows a live credibility score from seven signed parts, orders counting only verified output, promises checked against what happened, financial health with a stress test, a what-if for breakdowns, and batch passports verified in the browser. For the owner, the Machine Doctor shows which part wears out next, its fault history vs the cluster, fix-now vs breakdown cost, cheaper market parts and upgrades that pay back. Candor Mini, a 77,843-parameter model we trained, answers in English, Hindi or Hinglish from signed records only. An auditor (10 checks) catches tampering: edit one record and the buyer's score drops 70 to 59, live. Demo data is synthetic or replayed (NASA, UCI). Not a CBAM certificate.
 ```
 
-**What is the tech stack being used in your solution?** (888/1024 characters)
+**What is the tech stack being used in your solution?** (946/1024 characters)
 ```
-Backend: Python 3, FastAPI, Uvicorn, SQLite (WAL). Integrity: Ed25519 signatures (cryptography), SHA-256 hash chains, Merkle anchoring, OpenTimestamps, W3C Verifiable Credentials (eddsa-jcs-2022), Groth16 zero-knowledge proofs (circom + snarkjs). Analytics: NumPy signal features (RMS, kurtosis) with per-machine baseline z-scores, evaluated against measured tool wear (median Spearman rho 0.89, 14 cases). Data: NASA Milling dataset (vibration, acoustic emission, spindle current), UCI Steel Industry Energy Consumption. Frontend: vanilla JavaScript, isometric SVG factory, Canvas telemetry, WebCrypto in-browser verification, installable PWA phone sensor (microphone + motion), smartwatch view. Agents: deterministic rule engine with optional Gemini rewriting, checked by a skeptic auditor. Tests: pytest (30 groups), Playwright end-to-end journey (96 checks). Deploy: Docker on Render.
+Backend: Python 3, FastAPI, Uvicorn, SQLite (WAL), Docker on Render. Integrity: Ed25519 (cryptography), SHA-256 hash chains, Merkle anchoring, OpenTimestamps, W3C Verifiable Credentials, Groth16 zero-knowledge proofs (circom, snarkjs). Trust engines in NumPy: per-machine baselines (Spearman rho 0.89 vs measured tool wear, 14 cases), wear and MTBF from signed faults, restart cost, order risk, credibility, finance stress test. Candor Mini: our own hashed n-gram softmax model trained in NumPy (77,843 params, 204 KB, 19 intents, 77% on unseen phrasings) with slot extraction; answers cite records. Data: NASA Milling, UCI Steel Industry Energy, signed synthetic 22-month history. Frontend: vanilla JS modules, SVG/Canvas, WebCrypto in-browser verification, getUserMedia camera witness, PWA phone sensor, light and dark themes. Agents: rule engine with optional Gemini rewording and a skeptic. Tests: pytest (42), Playwright journey (96 checks).
 ```
 
 **GitHub Public Repository Link**
@@ -23,13 +23,14 @@ https://github.com/yugesh1111/candor
 ```
 https://youtu.be/OQysD1klWu4
 ```
+(This is the v2 film. Upload the v3 film, `docs/media/Candor_launch_v3.mp4`, using the title and description in `docs/YOUTUBE.md`, then paste its new link here.)
 
 **Deployed Link**
 ```
 https://candor-build2036.onrender.com
 ```
 
-**Upload your Solution Deck/PPT:** `docs/Candor_BUILD2036_Hack2skill.pdf` (15 slides, about 2.6 MB, under the 5 MB limit; the demo video link is on slides 1, 14 and 15). It follows the order of Hack2skill's Prototype/MVP template: team & problem, brief, opportunities, features, process flow, wireframes, architecture, technologies, cost, MVP snapshots, future development, links, thank you. The editable version is `docs/Candor_BUILD2036_Hack2skill.pptx`; to add the YouTube link, rebuild with `YOUTUBE_URL=<link> node docs/deck/build_template_deck.js`. The pitch-style deck `docs/Candor_BUILD2036.pdf` is still available as a backup.
+**Upload your Solution Deck/PPT:** `docs/Candor_BUILD2036_Hack2skill.pdf` (17 slides, about 2.3 MB, under the 5 MB limit). It is built on Hack2skill's official BUILD 2036 Prototype Submission template (`docs/deck/BUILD2036_template.pptx`): the same backgrounds, header band, Poppins headings and slide order, with the snapshots slide repeated three times (buyer, owner, evidence core). The editable version is `docs/Candor_BUILD2036_Hack2skill.pptx`. To change the video link, run `YOUTUBE_URL=<link> python3 docs/deck/build_h2s_deck.py` and re-export the PDF. The pitch-style deck `docs/Candor_BUILD2036.pdf` is still there as a backup.
 
 > Before you press Submit, open the deployed link once. The free host sleeps and takes about a minute to wake, and judges should land on a running app. Then press **Reset shift**.
 
@@ -39,9 +40,9 @@ https://candor-build2036.onrender.com
 | Field | Value |
 |---|---|
 | Track | **Manufacturing Renaissance** |
-| Live prototype | https://candor-build2036.onrender.com (home page = Factory Twin, no sign-in) |
+| Live prototype | https://candor-build2036.onrender.com (home page = Factory Twin, no sign-in) · Supplier Room `/buyer` · Machine Doctor `/doctor` · Camera `/camera` · Who benefits `/impact` |
 | Code repository | https://github.com/yugesh1111/candor |
-| Presentation | `docs/Candor_BUILD2036.pptx` (PDF: `docs/Candor_BUILD2036.pdf`) |
+| Presentation | `docs/Candor_BUILD2036_Hack2skill.pdf` (official template; editable `.pptx` beside it) |
 | Demo video | https://youtu.be/OQysD1klWu4 |
 | Backup video | silent screen recording with captions, timed to the script (sent in chat) |
 
@@ -67,6 +68,8 @@ A public Factory Twin plays one full shift of a fictional Indore machining unit.
 - [ ] Live URL opens and shows the Factory Twin (wake it a minute early)
 - [ ] Reset shift → play → 10:53 alert → B-0248 passport re-verifies → dishonest-operator attack → B-0250 claim withheld → Reset shift
 - [ ] Video recorded (one clean take + the backup)
-- [ ] Deck reviewed (10 slides)
+- [ ] Deck reviewed (17 slides, official template)
+- [ ] Supplier Room loads (`/buyer`), score 70 → Reset after any attack demo
+- [ ] v3 film uploaded with the title, description and thumbnail from `docs/YOUTUBE.md`
 - [ ] Submitted on Hack2skill: repo, live link, deck, video, under Manufacturing Renaissance
 - [ ] Screenshot or save the submission confirmation

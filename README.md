@@ -1,7 +1,7 @@
 # Candor
 ### Verifiable industrial intelligence: one machine, one production batch, one trustworthy record of what happened.
 
-**BUILD 2036 · Manufacturing Renaissance** · [▶ Demo video](https://youtu.be/OQysD1klWu4) · [Live prototype](https://candor-build2036.onrender.com) · [Deck (PDF)](docs/Candor_BUILD2036_Hack2skill.pdf)
+**BUILD 2036 · Manufacturing Renaissance** · [▶ Demo video](https://youtu.be/OQysD1klWu4) · [Live prototype](https://candor-build2036.onrender.com) · [Supplier Room](https://candor-build2036.onrender.com/buyer) · [Machine Doctor](https://candor-build2036.onrender.com/doctor) · [Deck (PDF)](docs/Candor_BUILD2036_Hack2skill.pdf)
 
 Existing factory systems monitor machines. Carbon platforms calculate emissions from bills after the fact. **Candor connects the two through a tamper-evident production evidence layer.** It:
 - captures what happened on the factory floor
@@ -16,7 +16,25 @@ Existing factory systems monitor machines. Carbon platforms calculate emissions 
 
 [![Candor launch film (4:10), click to watch on YouTube](docs/media/Candor_YouTube_thumbnail.jpg)](https://youtu.be/OQysD1klWu4)
 
-**Demo video (4:10):** https://youtu.be/OQysD1klWu4 · **Live prototype:** https://candor-build2036.onrender.com (no sign-in) · **Deck:** [PDF](docs/Candor_BUILD2036_Hack2skill.pdf)
+**Demo video (4:10):** https://youtu.be/OQysD1klWu4 · **New 4:48 cut** with the Supplier Room, Machine Doctor, Candor Mini and camera: [docs/media/Candor_launch_v3.mp4](docs/media/Candor_launch_v3.mp4) · **Live prototype:** https://candor-build2036.onrender.com (no sign-in) · **Deck:** [PDF](docs/Candor_BUILD2036_Hack2skill.pdf), on the official BUILD 2036 template
+
+## New: the buyer's room, the owner's doctor, and our own model
+
+Fifteen new features sit on top of the evidence layer. Each number is computed from signed records and cites them. The factory's 22-month history, orders, meetings and finances are synthetic and labelled as such.
+
+| | |
+|---|---|
+| <img src="docs/img/w7-room-attack.gif" alt="Supplier Room credibility drops from 70 to 59 after tampering"><br>**[Supplier Room](https://candor-build2036.onrender.com/buyer): cheat once, everyone sees it.** The buyer gets a live credibility score built from seven signed parts. When someone edits one record in the factory database, the score drops from 70 to 59 within one refresh. The tampered parts also stop counting towards the order. | <img src="docs/img/w7-doctor.gif" alt="Machine Doctor wear map"><br>**[Machine Doctor](https://candor-build2036.onrender.com/doctor): which part fails next, and what it will cost.** It shows how worn each component of the CNC lathe is and how many working days it has left, with tool wear measured from NASA's milling data. Further down: 22 months of faults, fix-now versus breakdown cost, cheaper market parts and upgrades that pay back. |
+| <img src="docs/img/w7-whatif.gif" alt="What-if simulator"><br>**What if a machine breaks?** Pick a part and a day. Candor shows the restart cost, the delay for each open order and the hit to credibility, before it happens. | <img src="docs/img/w7-camera.gif" alt="Camera witness"><br>**[Camera witness](https://candor-build2036.onrender.com/camera?demo=1): no animation, just a phone on the machine.** It measures motion, counts cycles and signs a SHA-256 fingerprint and a small thumbnail of a frame every 5 seconds. The key never leaves the phone, and the buyer sees the signed frames live. |
+| <img src="docs/img/w7-mini.png" alt="Candor Mini answering an order-risk question"><br>**Candor Mini, trained by us.** Ask in English, Hindi or Hinglish. Each answer comes only from signed records, cites them, and the model refuses questions it can't answer from them. | <img src="docs/img/w7-mini-hi.png" alt="Candor Mini answering in Hinglish"><br>**"Sasta bearing milega kya?"** ("Is there a cheaper bearing?") Candor Mini routes the question to the market engine. The equivalent spindle bearing costs ₹9,800 against the OEM's ₹18,500 and gives 95% of the life. |
+| <img src="docs/img/w7-impact.gif" alt="Who benefits map"><br>**[Who benefits](https://candor-build2036.onrender.com/impact).** One signed record, eight beneficiaries. Each branch is traced back to the evidence. | <img src="docs/img/w7-modes.gif" alt="Light and dark mode"><br>**Dark for the night shift, light for the boardroom.** Every page follows the system theme. |
+
+**Candor Mini, honestly described:** a small language model we trained from scratch in NumPy (`tools/train_mini.py`). It is an intent-and-slot model, not a generative LLM:
+- **Features:** hashed character 2–4-grams, words, word pairs and stems (4,096 dimensions).
+- **Model:** a softmax classifier over 19 intents, so 77,843 parameters and a 204 KB file.
+- **Training data:** English, Hindi and Hinglish question templates that we wrote and augmented.
+- **Accuracy:** 77% on held-out phrasings it never saw in training, and 99% on the training set.
+- **Answers:** Candor's engines compose each answer from signed records, so the model routes the question and never invents a number. It runs in under a millisecond on a CPU.
 
 ## See it in motion
 
@@ -45,8 +63,6 @@ Every clip below is the running app. Nothing is mocked up.
 
 ## Judges: start here: the Factory Twin
 
-
-
 **Open the app's home page. No sign-in needed.** It's a virtual machining unit in Indore that plays a full 08:00–16:00 shift in about two minutes:
 
 | | |
@@ -55,7 +71,9 @@ Every clip below is the running app. Nothing is mocked up.
 | **What you'll see** | At 10:53 Candor flags an abnormal operating condition on CNC-01. The operator defers the tool change, and the next batch runs on a worn tool: **energy per good unit +57%, scrap 4 → 19.** This is measured in the replayed data, not claimed. |
 | **Try to fool it** | Seven buttons perform real manipulations: edit a signed scrap count, replay an old reading, delete records, backdate a note, run a batch with no material, declare a fake energy figure, withdraw a calibration. Each is caught by a named check, never spills into other batches, and **never rewrites history**. |
 | **The buyer** | Open any batch passport (`/batch/B-0248`). It re-verifies every contributing record's hash, Ed25519 signature and chain link **in your browser**, and shows the calculation, provenance, evidence checks and verifier status. A tampered batch's claim is **withheld**. |
-| **Proof it works** | `pytest`: 30 test groups, including every attack scenario (`tests/test_twin.py`). `node tests/smoke.js`: the full journey in a real browser. |
+| **Then the buyer's room** | Open [`/buyer`](https://candor-build2036.onrender.com/buyer), the Supplier Room. Press an attack on the Twin in another tab and watch the credibility score drop within six seconds. Ask Candor Mini *"Will NF-2612 be late?"* or *"company ki financial condition"*. |
+| **And the owner's doctor** | Open [`/doctor`](https://candor-build2036.onrender.com/doctor), the Machine Doctor: wear map, fault history, restart cost, market parts and upgrades. Ask *"Sasta bearing milega kya?"* |
+| **Proof it works** | `pytest`: 42 tests, including every attack scenario (`tests/test_twin.py`) and the wave-7 engines (`tests/test_trust.py`). `node tests/smoke.js`: the full journey in a real browser. |
 
 ### Three statuses, never blurred
 1. **Calculated**: Candor produced the figure.
@@ -99,7 +117,7 @@ flowchart LR
 * **Agents can't make numbers up.** Each claim cites ledger hashes. The auditor recomputes it from signed records and marks it *Verified*, *Mismatch* or *Uncited*. An LLM, when configured, only rewrites wording, and any number it adds is caught.
 * **Private by default.** Optional Groth16 circuits (`zk/*.circom`) prove a carbon-intensity or uptime bound over committed inputs while hiding them. They prove the computation, not that the inputs were physically correct.
 
-## The full feature list: 85 features, all running
+## The full feature list: 100 features, all running
 
 Every feature below is implemented end to end (API + UI) and covered by an automated test. Click any section to expand it. The first table is what the demo shows; the rest is the platform around it, detailed in [docs/FEATURES.md](docs/FEATURES.md) and [docs/IDEAS.md](docs/IDEAS.md).
 
@@ -237,22 +255,45 @@ Every feature below is implemented end to end (API + UI) and covered by an autom
 
 </details>
 
+<details open><summary><b>Wave 7: the buyer's Supplier Room, the owner's Machine Doctor, real life and our own model</b> (15)</summary>
+
+| # | Feature | What it does |
+|---|---|---|
+| 86 | **Live credibility score** | 0–100 and a grade from seven signed parts: evidence integrity, delivery, quality, commitments kept, maintenance discipline, financial health, transparency. It drops live on tampering (70 → 59) |
+| 87 | **Commitment ledger** | Promises made by named managers in buyer meetings are signed in the meeting record and checked automatically against later evidence (kept / broken / open), with each manager's track record |
+| 88 | **Verified order progress** | Open orders count only production whose batches passed audit; delivered, verified and claimed-but-unverified are shown apart, with each order's chance of shipping on time |
+| 89 | **Financial health** | An operational-health proxy (utilisation, margin, energy, receivables, cash buffer) with each figure tagged measured, metered or declared, plus a stress test: the worst breakdown mid-order as a share of a month's contribution |
+| 90 | **What-if simulator** | A part fails in N days: run-to-failure vs fix-now cost, each order's new on-time chance and delay, and credibility after |
+| 91 | **Wear map** | Seven components per machine on an SVG lathe: wear %, working days left, risk. Tool wear comes from NASA's measured flank wear; the rest from run-hours, signed fault history and stress (kurtosis, current) |
+| 92 | **Fault history & proneness** | 22 months of signed faults per component as a heatmap; failures per year vs the cluster median; a proneness score per machine |
+| 93 | **Restart & repair cost** | Fix in the Sunday window vs run to failure: parts, labour, downtime at ₹12,126/h of lost contribution, collateral damage |
+| 94 | **Market replacements** | OEM, equivalent, rebuilt or reground options with price, lead time, warranty and life vs OEM; best value highlighted, urgent mode for short lead times (illustrative Indore–Pithampur catalogue) |
+| 95 | **Upgrades that pay back** | Auto-standby, IE3 motors, auto-lube, VFD, APFC: savings and payback from the metered energy, with an honest "not needed" (power factor is already about 0.92) |
+| 96 | **Camera witness** | Any phone camera: frame-difference motion, adaptive cycle counting, and a signed `camera.witness` record (frame SHA-256 + 128×72 thumbnail) every 5 s with a key made on the phone |
+| 97 | **Live floor view** | The Supplier Room switches between the animated twin and the real camera frames from each machine |
+| 98 | **Candor Mini** | Our 77,843-parameter model: 19 intents, slot extraction (machine, part, order, batch, days), EN/HI/Hinglish, answers composed from the engines with record citations, refuses out-of-scope questions |
+| 99 | **Cluster comparison** | Your credibility, part by part, against anonymised peers in the cluster |
+| 100 | **Who-benefits map** | Eight stakeholders on one radial map, each benefit traced to the signed evidence; autoplays for presentations |
+
+</details>
+
 ## Engineering at a glance
 
 | | |
 |---|---|
-| **Code** | ~4,200 lines of Python (FastAPI server, ledger, analytics, agents, edge daemon) · ~4,800 lines of web app (vanilla JS, SVG, Canvas, no build step) · 2 Groth16 circuits |
-| **Surface** | 109 API routes · 12 app pages (Factory Twin, owner floor, batch & machine passports, verify, phone sensor, watch, bank, cluster, tags, settings, login) |
-| **Tests** | pytest: 30 test groups including one per attack · Playwright judge journey: 96 checks against the live site · browser smoke test over every page and role |
+| **Code** | ~5,200 lines of Python in the server (ledger, analytics, trust engines, Candor Mini, agents) plus the edge daemon · ~5,500 lines of web app (vanilla JS, SVG, Canvas, no build step) · 2 Groth16 circuits |
+| **Surface** | 121 API routes · 16 app pages (Factory Twin, Supplier Room, Machine Doctor, camera witness, who benefits, owner floor, batch & machine passports, verify, phone sensor, watch, bank, cluster, tags, settings, login) |
+| **Tests** | pytest: 42 tests, including one per attack and 11 for the wave-7 engines and Candor Mini · Playwright judge journey: 96 checks against the live site · browser smoke test over every page and role |
 | **Crypto** | Ed25519 · SHA-256 hash chain · Merkle anchoring · OpenTimestamps · W3C Verifiable Credentials (eddsa-jcs-2022) · Groth16 (circom/snarkjs) |
-| **Data** | NASA Milling dataset (vibration, acoustic emission, spindle current, tool wear) · UCI Steel Industry Energy Consumption |
+| **Data** | NASA Milling dataset (vibration, acoustic emission, spindle current, tool wear) · UCI Steel Industry Energy Consumption · a signed, deterministic, synthetic 22-month operating history |
 | **Deploy** | Docker on Render · live at https://candor-build2036.onrender.com |
 | **Film & deck** | The launch film and deck are generated from the running app by scripts in `docs/demo` and `docs/deck` |
 
 ## What's real and what's illustrative
 
 * **Real:** all cryptography and ZK proofs, every computation from signed records, Google sign-in, the WebAuthn flow, OpenTimestamps submission, and the WhatsApp Cloud API call when keys are set.
-* **Illustrative, clearly labelled in the UI, and swappable via env feeds:** supplier catalogue, tariff shape, lender offers, insurance pricing, the CBAM default value, and the EU carbon price.
+* **Synthetic and labelled:** the Twin factory's 22-month history (orders, deliveries, meetings, faults, repairs), its managers and buyers, and its declared financial figures. They are signed and chained like real records, so every engine runs on them exactly as it would on a plant's.
+* **Illustrative, clearly labelled in the UI, and swappable via env feeds:** the Machine Doctor's parts catalogue, supplier catalogue, tariff shape, lender offers, insurance pricing, the CBAM default value, and the EU carbon price.
 * **Simulator when unset:** WhatsApp (messages go to an outbox), the grid signal, and the SMS gateway (any Twilio-style webhook works).
 * **Phone-only sensors** (camera, magnetometer, WebAuthn) need a real phone. Their server paths are tested.
 * **Demo data:** the seed simulates machines with the same signer the edge daemon uses.
@@ -277,7 +318,7 @@ python3 edge/candor_edge.py --server https://<app> --device press-02 --machine "
 
 ## Layout
 
-`server/`: FastAPI. Core: `ledger.py` (chain, Merkle, keys), `analytics.py`, `agents.py`, `auth.py`, `zk.py`. Features: `extras.py` and `wave3.py`–`wave6.py`.
+`server/`: FastAPI. Core: `ledger.py` (chain, Merkle, keys), `analytics.py`, `agents.py`, `auth.py`, `zk.py`. Features: `extras.py`, `wave3.py`–`wave6.py`, `twin.py` (Factory Twin), `trust.py` (Supplier Room and Machine Doctor engines) and `mini.py` (Candor Mini; trained by `tools/train_mini.py`).
 `web/`: the app (vanilla JS, no build step). `edge/`: Linux daemon. `zk/`: circuits and keys. `tests/`: pytest + browser smoke test. `docs/`: plan, features, ideas, record spec (`/api/spec`).
 
 ## Team

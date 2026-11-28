@@ -1,68 +1,93 @@
-# YouTube upload kit
+# YouTube upload kit (launch film v3, 4:48)
 
-**Uploaded:** https://youtu.be/OQysD1klWu4
+**Current upload (v2, 4:10):** https://youtu.be/OQysD1klWu4. Upload v3 as a new video, then put its link into the Hack2skill form, the README and the deck (see the end of this page).
 
-These are the files to upload from `docs/media/`:
+Files to upload, from `docs/media/`:
 
-- **Video:** `Candor_launch_AI_voice.mp4`
-- **Thumbnail:** `Candor_YouTube_thumbnail.jpg` (1280×720). Custom thumbnails only work on a YouTube account that is phone-verified.
+- **Video:** `Candor_launch_v3.mp4` (1920×1080, 30 fps, 4:48, loudness about −15 LUFS)
+- **Thumbnail:** `Candor_YouTube_thumbnail_v3.jpg` (1280×720). Custom thumbnails only work on a phone-verified YouTube account.
 
-## Title
+## Title (under 100 characters)
 ```
-Candor: Every Machine, On the Record | Factory Evidence Layer | BUILD 2036
+Candor: Every Machine, On the Record | Cheat Once, Everyone Sees It | BUILD 2036
+```
+Shorter alternative: `Candor: the factory evidence layer | BUILD 2036 · Manufacturing Renaissance`
+
+## Summary (first two lines; this is what shows above "…more")
+```
+A buyer in Europe asks an Indian machine shop one question: prove it. Candor signs every machine reading, meter tick, camera frame and meeting promise where it happens, then shows the owner which part fails next and shows the buyer a live credibility score that drops the moment anyone cheats.
 ```
 
 ## Description
 ```
-Candor is a factory evidence layer for Indian MSME exporters. Every machine reading, energy-meter reading and operator action is signed and hash-chained the moment it happens, tied to a production batch, and checked by an adversarial auditor, so a buyer can verify the evidence in their own browser.
+A buyer in Europe asks an Indian machine shop one question: prove it. Candor signs every machine reading, meter tick, camera frame and meeting promise where it happens, then shows the owner which part fails next and shows the buyer a live credibility score that drops the moment anyone cheats.
 
-▶ Try the live prototype (no sign-in): https://candor-build2036.onrender.com
-💻 Code (open source): https://github.com/yugesh1111/candor
+▶ Live prototype (no sign-in): https://candor-build2036.onrender.com
+   Supplier Room: https://candor-build2036.onrender.com/buyer
+   Machine Doctor: https://candor-build2036.onrender.com/doctor
+💻 Open source: https://github.com/yugesh1111/candor
 
-Built by Amritha S for BUILD 2036 · Manufacturing Renaissance track.
+Built by Amritha S and Yogesh for BUILD 2036 (TiE Global Summit 2026, Indore) · Manufacturing Renaissance track.
 
 CHAPTERS
-0:00 The problem: "Prove it."
-0:15 Introducing Candor and the Factory Twin
-0:44 10:53: the machine knew
-0:58 Every lot, meter reading and part on the record
-1:12 +57% energy per good part
-1:24 Signed, chained, and a passport for every batch
-1:40 Let's cheat: tampering caught and quarantined
-2:03 Seven attacks, each flagged
-2:21 Three honest statuses and an independent verifier
-2:34 ρ 0.89 against measured tool wear
-2:48 One more thing: the full platform
-3:18 Implementable today, and why now
-3:39 Our ask: ₹3 lakh for a 90-day pilot
-3:52 What Candor is not
+0:00 Prove it
+0:20 Meet Candor and the Factory Twin
+0:30 One shift, every reading signed
+0:47 10:53: the machine knew (+57% energy per good part)
+1:13 A dishonest edit, caught
+1:37 For the owner: the Machine Doctor
+2:12 Candor Mini, our own small language model
+2:23 For the buyer: the Supplier Room
+2:47 Cheat once, everyone sees it (70 → 59), and what if a machine breaks
+3:08 Real life: a phone camera on every machine
+3:31 Dark mode and light mode
+3:46 Who benefits
+4:10 Implementable today, and our ask
+4:31 What Candor is not
 
-WHAT'S IN THE DEMO
-• Factory Twin: one full shift of a fictional Indore machine shop, replaying real NASA Milling signals (vibration, acoustic emission, spindle current, measured tool wear) and a real steel plant's energy load (UCI dataset).
-• At 10:53 Candor flags an abnormal condition on CNC-01 against the machine's own baseline. The tool change is deferred, and the next batch uses 57% more energy per good part (26.3 kWh ÷ 196 vs 38.2 kWh ÷ 181).
-• Every event is Ed25519-signed, hash-chained and Merkle-anchored. Each batch has a passport that the buyer re-verifies in their own browser.
-• Seven live attacks: edited scrap, replayed readings, deleted records, backdated notes, missing material, a hand-declared energy bill, expired calibration. Each is flagged by an automated check. A tampered batch is quarantined and its carbon claim withheld, never rewritten.
-• Three statuses: Calculated → Evidence checked → Independently verified (an independent verifier's signature voids itself if the evidence changes).
-• The health score's median rank correlation with measured tool wear is 0.89 across 14 NASA cases. It's a correlation, not an accuracy score, and the weak cases are shown.
-• Also: an owner dashboard, "ask the machine" (answers cite signed records), zero-knowledge carbon certificates, a phone-as-sensor, a cluster benchmark and a green-loan view for banks.
+FOR THE OWNER: MACHINE DOCTOR
+• Wear map of every component, with measured tool wear from NASA's milling experiments
+• 22 months of signed faults: this spindle bearing fails about 3× as often as the cluster's
+• Fix it in the Sunday window or run it to failure: the cost of each, in rupees
+• Cheaper equivalent parts from the market, and upgrades that pay back (auto-standby pays back in about 6 weeks)
+
+FOR THE BUYER: SUPPLIER ROOM
+• A live credibility score from seven signed parts of the record (Grade B, 70/100)
+• Open orders that count only verified production, with each order's chance of shipping on time
+• A commitment ledger: promises made by named managers in buyer meetings, checked automatically against what happened
+• Financial health from operational data, with measured and declared figures labelled, plus a breakdown stress test
+• What-if: if a part fails in N days, the restart cost, order delay and credibility hit, before it happens
+• Edit one record in the factory database and the score drops from 70 to 59, live
+
+REAL LIFE AND AI
+• Camera witness: point any phone at a machine. It measures motion, counts cycles and signs a fingerprint (SHA-256) of each frame. The key never leaves the phone.
+• The buyer switches between the real camera and the animated twin.
+• Candor Mini: a 77,843-parameter model we trained ourselves. Ask in English, Hindi or Hinglish ("sasta bearing milega kya?"). It answers only from signed records, cites them, and refuses to guess. 77% on phrasings it never saw in training.
+
+THE EVIDENCE CORE
+Ed25519 signatures, SHA-256 hash chains, Merkle anchoring, an adversarial auditor with 10 checks, seven live attacks (each caught), batch passports the buyer verifies in their own browser, an independent verifier and zero-knowledge carbon certificates. The health score's rank correlation with measured tool wear is 0.89 across 14 NASA cases. That's a correlation, not an accuracy score.
 
 IMPLEMENTABLE TODAY
-A ~₹5,000 Android phone per machine, a clamp-on meter and small Linux box per plant, and an open-source server (cloud or on-prem). That's roughly ₹40,000 for a five-machine unit. These are estimates at Indian retail prices.
+A ₹5,000 Android phone per machine and a clamp-on meter per plant: about ₹40,000 for a five-machine unit, live in about a day (estimates at Indian retail prices). Our ask: ₹3 lakh for a 90-day pilot with 3 factories and 15 machines.
 
 HONEST LIMITS
-The factory, orders and lots are synthetic. The machine and meter data are replayed public datasets. A signature proves who said something, not that it's true, which is why Candor audits. Candor is not a CBAM certificate and not an accredited verifier: it makes manufacturing claims independently inspectable. Pilot costs are a plan, not a result.
+The factory, its orders, meetings, history and finances are synthetic and labelled; the machine and meter signals are replayed public datasets (NASA Milling, UCI Steel Industry Energy). A signature proves who said something, not that it's true, which is why Candor audits. Candor is not a CBAM certificate, not an accredited verifier and not a credit rating.
 
-Narration voices are AI-generated (Kokoro open-weights TTS). Every screen in the film is the real, running app.
+The narration uses AI voices (Kokoro open-weights TTS). Every screen in the film is the real, running app.
 
 #BUILD2036 #Manufacturing #MakeInIndia
 ```
 
 ## Tags
 ```
-Candor, BUILD 2036, Hack2skill, Manufacturing Renaissance, MSME, CBAM, carbon border, Industry 4.0, predictive maintenance, digital twin, factory, supply chain transparency, Ed25519, hash chain, zero-knowledge proof, NASA milling dataset, Indore, Make in India, hackathon
+Candor, BUILD 2036, Hack2skill, TiE Global Summit, Manufacturing Renaissance, MSME, export, CBAM, Industry 4.0, predictive maintenance, digital twin, supplier credibility, supply chain transparency, small language model, Hinglish, Ed25519, hash chain, zero-knowledge proof, NASA milling dataset, Indore, Make in India, hackathon
 ```
 
 ## Settings
-- **Visibility:** Unlisted or Public. Not Private, because judges can't open private videos.
+- **Visibility:** Public or Unlisted. Not Private, because judges can't open private videos.
 - **Audience:** No, it's not made for kids.
 - **Category:** Science & Technology
+- **Chapters:** turn on "Allow automatic chapters" or leave as is; the timestamps in the description create them.
+
+## After uploading
+Send the new link and it goes into: the README (top and video section), `docs/SUBMISSION.md`, and the deck (`YOUTUBE_URL=<link> python3 docs/deck/build_h2s_deck.py`, then re-export the PDF). On Hack2skill, paste it into **Demo Video Link**.

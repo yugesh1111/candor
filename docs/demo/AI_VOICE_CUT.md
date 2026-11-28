@@ -1,6 +1,8 @@
 # Candor launch film: the AI-voiced cut
 
-**File:** `Candor_launch_AI_voice.mp4` (4:09.6, 1080p, stereo, about −14 LUFS for YouTube).
+> **Superseded by the v3 film** (4:48, with the Supplier Room, Machine Doctor, Candor Mini, camera witness and light/dark mode): `docs/media/Candor_launch_v3.mp4`, script in [`LAUNCH_V3_SCRIPT.md`](LAUNCH_V3_SCRIPT.md). This page describes the v2 cut that is on YouTube at https://youtu.be/OQysD1klWu4.
+
+**File (v2):** `Candor_launch_AI_voice.mp4` (4:09.6, 1080p, stereo, about −14 LUFS for YouTube), kept in git history.
 
 Two AI narrators voice this cut, so nobody has to record anything. The voices come from [Kokoro-82M](https://github.com/thewh1teagle/kokoro-onnx), an open-weights text-to-speech model that runs locally:
 - **A, the Host:** voice `af_heart`, warm and keynote-paced.
