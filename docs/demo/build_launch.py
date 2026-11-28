@@ -59,7 +59,7 @@ SHOTS = [
     dict(id="camB", kind="cam", src=CAM, ss=cm["10:35 back to CNC-01"] + 0.6, to=cm["pull back wide"] + 2.6, speed=1.0, tr="smoothleft",
          label=("10:53 · ABNORMAL CONDITION", "Acknowledged, but the tool change is deferred. B-0249 runs on the worn tool."),
          lines=[L("B", "The operator acknowledges it, and defers the tool change.", at=0.3), L("A", "So batch B zero two four nine runs on a worn tool.", gap=0.4)]),
-    dict(id="dt1", kind="cam", src=DETAIL, ss=dm["play (rack)"] + 6.0, to=dm["08:31 lot scanned, batch starts"] + 1.2, speed=1.0, tr="slideup", glitch=True,
+    dict(id="dt1", kind="cam", src=DETAIL, ss=dm["08:31 lot scanned, batch starts"] - 4.5, to=dm["08:31 lot scanned, batch starts"] + 1.5, speed=1.0, tr="slideup", glitch=True,
          lines=[L("B", "Every material lot, scanned.", at=0.4)]),
     dict(id="dt2", kind="cam", src=DETAIL, ss=dm["08:31 lot scanned, batch starts"] + 2.0, to=dm["08:58 meter reading"] + 1.5, speed=1.0, tr="slideup",
          lines=[L("B", "Every fifteen minutes, the plant meter, signed.", at=0.3)]),
@@ -275,8 +275,14 @@ def render(i, s):
 
 phone_assets()
 paths = []
+REDO = set(os.environ.get("REDO", "").split(","))
 for i, s in enumerate(SHOTS):
-    paths.append(render(i, s)); print(f"{i:02d} {s['id']:<9} {s['D']:6.2f}s @ {s['t']:7.2f}", flush=True)
+    cached = os.path.join(SEG, f"{i:02d}_{s['id']}.mp4")
+    if os.environ.get("REUSE") and s["id"] not in REDO and os.path.exists(cached) and abs(dur_of(cached) - s["D"]) < 0.08:
+        paths.append(cached)
+    else:
+        paths.append(render(i, s))
+    print(f"{i:02d} {s['id']:<9} {s['D']:6.2f}s @ {s['t']:7.2f}", flush=True)
 
 # ------------------------------------------------------------------ assemble picture
 inputs, fc = [], []
