@@ -25,7 +25,7 @@ import httpx
 from fastapi import HTTPException, Request, Response
 
 COOKIE = "candor_session"
-ROLES = ("owner", "operator", "bank")
+ROLES = ("owner", "operator", "bank", "verifier")
 DEMO = os.environ.get("CANDOR_DEMO_LOGIN", "1") == "1"
 GOOGLE_CLIENT_ID = os.environ.get("GOOGLE_CLIENT_ID", "")
 

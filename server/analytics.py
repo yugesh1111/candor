@@ -40,6 +40,8 @@ def parse(records: list[dict]) -> list[dict]:
     out = []
     for r in records:
         d = json.loads(r["body"])
+        if "health" not in d.get("m", {}):
+            continue  # not a machine-health record (e.g. Factory Twin evidence events)
         d["_hash"] = r["hash"]
         out.append(d)
     return out

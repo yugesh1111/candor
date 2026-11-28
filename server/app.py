@@ -18,7 +18,7 @@ from fastapi.responses import FileResponse, JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
-from . import agents, analytics, auth as authmod, extras, wave3, wave4, wave5, wave6, zk
+from . import agents, analytics, auth as authmod, extras, twin, wave3, wave4, wave5, wave6, zk
 from .ledger import Ledger, LedgerError
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -67,7 +67,9 @@ async def _anchor_loop():
 @asynccontextmanager
 async def lifespan(_):
     _seed_accounts()
-    if os.environ.get("CANDOR_SEED", "1") == "1" and not ledger.devices():
+    if not ledger.device("twin-gateway"):
+        twin.reset(ledger, auth)          # the Factory Twin is deterministic and cheap (~0.1 s)
+    if os.environ.get("CANDOR_SEED", "1") == "1" and not ledger.device("cnc-07"):
         from .seed import seed
         if os.environ.get("CANDOR_SEED_ASYNC") == "1":
             # On slow hosts (free tiers) open the port first, then build the demo history in the background.
@@ -98,10 +100,11 @@ def _seed_accounts():
     if not wave5.phones(ledger, DEMO_FACTORY):
         wave5.add_phone(ledger, DEMO_FACTORY, "+919800000001", "Owner (demo number)")
     for email, name, role in [("owner@demo.candor", "Demo Owner", "owner"), ("operator@demo.candor", "Demo Operator", "operator"),
-                              ("bank@demo.candor", "Demo Bank (green-loan desk)", "bank")]:
+                              ("bank@demo.candor", "Demo Bank (green-loan desk)", "bank"),
+                              ("verifier@demo.candor", "Demo Verifier (independent, fictional)", "verifier")]:
         if not auth.user(email):
             auth.upsert(email, name, "", "demo")
-            auth.set_role(email, role, DEMO_FACTORY if role != "bank" else None)
+            auth.set_role(email, role, DEMO_FACTORY if role in ("owner", "operator") else None)
     if not auth.shared_with("bank@demo.candor"):
         auth.grant(DEMO_FACTORY, "bank@demo.candor")
 
@@ -121,7 +124,7 @@ def _access(request: Request, device_id: str, *roles: str) -> dict:
 
 
 # ---------------------------------------------------------------- pages
-PAGES = {"/": "index.html", "/sensor": "sensor.html", "/watch": "watch.html", "/login": "login.html", "/bank": "bank.html", "/settings": "settings.html", "/tags": "tags.html", "/cluster": "cluster.html"}
+PAGES = {"/factory": "factory.html", "/": "index.html", "/sensor": "sensor.html", "/watch": "watch.html", "/login": "login.html", "/bank": "bank.html", "/settings": "settings.html", "/tags": "tags.html", "/cluster": "cluster.html"}
 for route, page in PAGES.items():
     app.add_api_route(route, (lambda p=page: FileResponse(WEB / p)), methods=["GET"], include_in_schema=False)
 
@@ -129,6 +132,11 @@ for route, page in PAGES.items():
 @app.get("/verify/{cert_id}", include_in_schema=False)
 def verify_page(cert_id: str):
     return FileResponse(WEB / "verify.html")
+
+
+@app.get("/batch/{batch_id}", include_in_schema=False)
+def batch_page(batch_id: str):
+    return FileResponse(WEB / "batch.html")
 
 
 @app.get("/passport/{device_id}", include_in_schema=False)
@@ -981,6 +989,81 @@ def offline(cert_id: str):
     html = wave6.offline_bundle(c, ledger.inclusion(p["records"]["head"]), {"body": head["body"], "sig": head["sig"]} if head else None,
                                 json.loads(vkf.read_text()) if vkf.exists() else None, (WEB / "snarkjs.min.js").read_text(), ISSUER_PUB)
     return Response(html, media_type="text/html", headers={"Content-Disposition": f'attachment; filename="candor-certificate-{cert_id}.html"'})
+
+
+# ---------------------------------------------------------------- Factory Twin (public demo: no login needed)
+@app.get("/api/twin/state")
+def twin_state():
+    return {"factory": auth.factory(twin.FACTORY), "machines": twin.MACHINES, "devices": twin.DEVICES,
+            "batches": twin.batches(ledger), "attacks": twin.ATTACKS, "method": twin.METHOD, "factors": twin.FACTORS,
+            "shift": {"date": twin.SHIFT_DATE.date().isoformat(), "start": "08:00", "end": "16:00"},
+            "alert_score": twin.ALERT_SCORE, "evaluation": twin.evaluation(),
+            "provenance": {
+                "machine_signals": "NASA Milling dataset (Agogino & Goebel, UC Berkeley BEST Lab; NASA PCoE). Real measured signals, replayed.",
+                "plant_meter": "UCI Steel Industry Energy Consumption (CC BY 4.0), 15-min plant load of 8 Jan 2018, replayed as the aggregate plant meter.",
+                "factory_records": "Synthetic fixtures: factory, orders, lots, output, scrap, calibration certificates are fictional.",
+                "signatures": "Real Ed25519 signatures from deterministic simulation keys."}}
+
+
+@app.get("/api/twin/events")
+def twin_events():
+    return twin.stream(ledger)
+
+
+@app.get("/api/twin/traces")
+def twin_traces():
+    """300-point previews of the measured spindle vibration for the NASA runs the twin replays."""
+    out = {}
+    for mach, M in twin.MACHINES.items():
+        for r in twin._runs(M["case"]):
+            out[f"{M['case']}/{r['run']}"] = r["trace_vib_spindle"]
+    return out
+
+
+@app.post("/api/twin/reset")
+def twin_reset():
+    return twin.reset(ledger, auth)
+
+
+@app.post("/api/twin/attack/{name}")
+def twin_attack(name: str):
+    if name not in twin.ATTACKS:
+        raise HTTPException(404, "unknown attack")
+    r = twin.attack(ledger, name)
+    return {**r, "audit": twin.audit(ledger, r["batch"])}
+
+
+@app.get("/api/twin/batches/{batch}")
+def twin_batch(batch: str):
+    a = twin.audit(ledger, batch)
+    if not a.get("exists"):
+        raise HTTPException(404, "no such batch")
+    ev = [e for e in twin._all(ledger) if e["m"].get("batch") == batch]
+    return {"audit": a, "attribution": twin.attribution(ledger, batch), "method": twin.METHOD,
+            "lineage": [{"device": e["device"], "who": twin.DEVICES[e["device"]][0], "seq": e["seq"], "ts": e["ts"],
+                         "hash": e["hash"], "type": e["m"]["type"]} for e in ev],
+            "devices": {d: ledger.device(d)["pubkey"] for d in twin.DEVICES}}
+
+
+@app.get("/api/twin/batches/{batch}/records")
+def twin_batch_records(batch: str):
+    """Full signed records for every device that contributes to the batch, so a buyer can re-verify in the browser."""
+    a = twin.audit(ledger, batch)
+    if not a.get("exists"):
+        raise HTTPException(404, "no such batch")
+    devs = ["twin-gateway", twin.MACHINES[a["machine"]]["device"], "twin-meter", "twin-lab"]
+    return {d: {"pubkey": ledger.device(d)["pubkey"], "keys": ledger.keys(d),
+                "records": [{"seq": r["seq"], "hash": r["hash"], "body": r["body"], "sig": r["sig"]} for r in ledger.records(d, limit=10000)]}
+            for d in devs}
+
+
+@app.post("/api/twin/batches/{batch}/verify")
+def twin_verify(batch: str, request: Request):
+    u = auth.require(request, "verifier")
+    try:
+        return twin.verify_batch(ledger, batch, u["email"], lambda dg: base64.b64encode(ISSUER.sign(dg)).decode())
+    except LedgerError as e:
+        raise HTTPException(409, str(e))
 
 
 # ---------------------------------------------------------------- accounts
