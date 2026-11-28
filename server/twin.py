@@ -24,6 +24,7 @@ from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 from .ledger import GENESIS, LedgerError, sha256_hex, verify_sig
 
 FACTORY = "twin"
+VERSION = 0                           # bumped on every reset and attack (cache key for derived views)
 SEED = b"candor-factory-twin-v1"
 IST = timezone(timedelta(hours=5, minutes=30))
 SHIFT_DATE = datetime(2026, 11, 23, tzinfo=IST)            # a fixed Monday: the replay is reproducible
@@ -174,6 +175,8 @@ def evaluation() -> dict:
 # ---------------------------------------------------------------- generate the shift
 def reset(ledger, auth) -> dict:
     """Delete the twin factory's state and regenerate the shift deterministically."""
+    global VERSION
+    VERSION += 1
     with ledger.lock, ledger.db:
         devs = [d for (d,) in ledger.db.execute("SELECT device_id FROM devices WHERE device_id LIKE 'twin-%'")]
         for d in devs:
@@ -455,6 +458,8 @@ def verify_batch(ledger, batch: str, verifier: str, sign) -> dict:
 
 # ---------------------------------------------------------------- attacks (each one is real and tested)
 def attack(ledger, name: str) -> dict:
+    global VERSION
+    VERSION += 1                      # attacks may edit records in place; derived views must recompute
     gw, auditor = Writer(ledger, "twin-gateway"), Writer(ledger, "twin-auditor")
     now = _ts("15:50")
 

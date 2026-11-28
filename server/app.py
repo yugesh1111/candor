@@ -77,6 +77,9 @@ async def lifespan(_):
         else:
             seed(ledger)
     task = asyncio.create_task(_anchor_loop())
+    # warm the Supplier Room and Machine Doctor so the first visitor doesn't wait on a slow host
+    asyncio.get_running_loop().run_in_executor(None, lambda: [trust.cached("room", trust.room, ledger)] +
+                                               [trust.cached("doctor", trust.doctor, ledger, m) for m in trust.SUPPLIER["machines"]])
     yield
     task.cancel()
 

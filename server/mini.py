@@ -144,7 +144,7 @@ def answer(ledger, question: str) -> dict:
                                                          f"it fails before the due date; {r['downtime_days']} days down)." if r else ""))
         cites = o["cites"][:3]
     elif intent == "quality_scrap":
-        bs = twin.batches(ledger)
+        bs = trust._batches(ledger)
         text = "Today's batches: " + ", ".join(f"{b['batch']} {round(100 * b['scrap'] / max(1, b['good'] + b['scrap']), 1)}% scrap" for b in bs)
         cr = c("cred", trust.credibility)
         q = next(p for p in cr["parts"] if p["item"] == "Quality")
@@ -201,7 +201,7 @@ def answer(ledger, question: str) -> dict:
                (". Latest broken: " + "; ".join(f"“{b['text']}” — {b['detail']}" for b in broken) if broken else "") + "."
         cites = [h for b in broken for h in b["evidence"]][:4]
     elif intent in ("energy_per_part", "carbon"):
-        bs = twin.batches(ledger)
+        bs = trust._batches(ledger)
         if intent == "energy_per_part":
             text = "Energy per good part: " + ", ".join(f"{b['batch']} {b['kwh'] / max(1, b['good']):.3f} kWh" for b in bs if b["good"]) + \
                    ". B-0249 ran on the worn tool after the 10:53 alert was deferred: +57% vs B-0248."
@@ -209,9 +209,10 @@ def answer(ledger, question: str) -> dict:
             text = "kg CO₂e per good part: " + ", ".join(f"{b['batch']} {b['per_good_unit_kg']}" + (" (withheld)" if b["status"] == "quarantined" else "") for b in bs) + \
                    ". Passports show every input and factor; this is evidence for a verifier, not a CBAM certificate."
     elif intent == "batch_status":
-        bs = {b["batch"]: b for b in twin.batches(ledger)}
+        bs = {b["batch"]: b for b in trust._batches(ledger)}
         b = bs.get(sl.get("batch") or "B-0250") or next(iter(bs.values()))
-        text = f"{b['batch']} ({b['machine']}): {b['status']}" + (f"; failed checks: {', '.join(b['fails'])}" if b.get("fails") else "") + \
+        failed = [ch["title"] for ch in twin.audit(ledger, b["batch"])["checks"] if ch["status"] == "fail"]
+        text = f"{b['batch']} ({b['machine']}): {b['status']}" + (f"; failed: {', '.join(failed)}" if failed else "") + \
                f". Passport: /batch/{b['batch']}"
     elif intent == "machine_status":
         rm = c("room", trust.room)

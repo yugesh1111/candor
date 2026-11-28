@@ -248,6 +248,11 @@ def _twin(ledger):
     return twin._all(ledger)
 
 
+def _batches(ledger):
+    """Batch statuses re-verify every signature, so compute them once per ledger state."""
+    return cached("batches", twin.batches, ledger)
+
+
 def _samples(ev, machine):
     return [e for e in ev if e["m"]["type"] == "machine.sample" and e["m"]["machine"] == machine]
 
@@ -462,7 +467,7 @@ def commitments(ledger, rows=None, ev=None) -> dict:
     out = []
     deliveries = _of(rows, "delivery")
     orders = {o["m"]["order"]: o for o in _of(rows, "order")}
-    batches = {b["batch"]: b for b in twin.batches(ledger)}
+    batches = {b["batch"]: b for b in _batches(ledger)}
     for meet in _of(rows, "meeting"):
         for c in meet["m"]["commitments"]:
             status, evid, detail = "pending", [], ""
@@ -604,7 +609,7 @@ def orders(ledger, rows=None, ev=None, fail: tuple[str, str, float] | None = Non
     """Open orders with progress and an on-time probability from capacity, slack and machine wear."""
     rows = rows if rows is not None else _hist(ledger)
     ev = ev if ev is not None else _twin(ledger)
-    bmap = {b["batch"]: b for b in twin.batches(ledger)}
+    bmap = {b["batch"]: b for b in _batches(ledger)}
     wo_of = {e["m"]["batch"]: e["m"]["work_order"] for e in ev if e["m"]["type"] == "batch.open"}
     eco = _economics(ledger, ev)
     cap_day = eco["good_per_h"] * WORK_H_PER_DAY * 0.8 * CAP_SHARE   # two shifts, 80% availability, this buyer's share of the book
@@ -665,7 +670,7 @@ def _grade(s: float) -> str:
 def credibility(ledger, rows=None, ev=None) -> dict:
     rows = rows if rows is not None else _hist(ledger)
     ev = ev if ev is not None else _twin(ledger)
-    bs = twin.batches(ledger)
+    bs = _batches(ledger)
     chains = [ledger.verify_chain(d).ok for d in list(twin.DEVICES) + [HIST]]
     quarantined = [b for b in bs if b["status"] == "quarantined"]
     warned = [b for b in bs if b["status"] not in ("quarantined", "evidence checked", "independently verified")]
@@ -723,7 +728,7 @@ def _cred_line(score, parts) -> str:
 
 
 def compare(ledger, rows=None, ev=None) -> dict:
-    me = credibility(ledger, rows, ev)
+    me = cached("cred", credibility, ledger)
     peers = [("Supplier P (anonymised)", [17, 18, 12, 13, 9, 7, 8]), ("Supplier Q (anonymised)", [19, 13, 9, 9, 6, 6, 6]),
              ("Supplier R (anonymised)", [14, 16, 13, 7, 7, 8, 5])]
     rows_ = [{"supplier": me["supplier"]["name"], "you": True, "score": me["score"], "grade": me["grade"],
@@ -785,7 +790,7 @@ _CACHE: dict = {}
 def _state(ledger) -> tuple:
     heads = tuple(ledger.head(d)[0] for d in list(twin.DEVICES) + [HIST])
     cams = tuple((d["device_id"], ledger.head(d["device_id"])[0]) for d in ledger.devices() if d["device_id"].startswith("twin-cam-"))
-    return heads + cams
+    return (twin.VERSION,) + heads + cams
 
 
 def cached(name: str, fn, ledger, *args):
@@ -809,6 +814,6 @@ def room(ledger) -> dict:
         s = _samples(ev, m)
         machines.append({"machine": m, "top_wear": w[:3], "samples": len(s), "last_score": s[-1]["m"]["score"] if s else None,
                          "proneness": history(ledger, m, rows, ev)["proneness"]})
-    return {"supplier": SUPPLIER, "as_of": _date(_ts(TODAY)), "credibility": credibility(ledger, rows, ev), "orders": orders(ledger, rows, ev),
-            "commitments": commitments(ledger, rows, ev), "finance": finance(ledger, rows, ev), "batches": twin.batches(ledger),
+    return {"supplier": SUPPLIER, "as_of": _date(_ts(TODAY)), "credibility": cached("cred", credibility, ledger), "orders": orders(ledger, rows, ev),
+            "commitments": commitments(ledger, rows, ev), "finance": finance(ledger, rows, ev), "batches": _batches(ledger),
             "alerts": alerts, "machines": machines, "camera": camera(ledger), "compare": compare(ledger, rows, ev)}

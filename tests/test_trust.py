@@ -114,6 +114,9 @@ def test_candor_mini_routes_and_refuses(L):
         a = mini.answer(L, q)
         assert a["intent"] == want, (q, a["intent"])
         assert a["answer"] and "I'm not sure" not in a["answer"]
+    twin.attack(L, "tamper_scrap")
+    q = mini.answer(L, "status of B-0250")
+    assert "quarantined" in q["answer"] and "failed:" in q["answer"]
     oo = mini.answer(L, "what's the weather in Paris")
     assert "won't guess" in oo["answer"]
     assert mini.slots("cnc-2 ka bearing") == {**mini.slots("cnc-2 ka bearing"), "machine": "CNC-02", "component": "spindle_bearing"}
