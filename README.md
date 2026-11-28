@@ -13,6 +13,9 @@ Existing factory systems monitor machines. Carbon platforms calculate emissions 
 ---
 
 ## Judges: start here: the Factory Twin
+
+<p align="center"><img src="docs/img/twin-floor.gif" width="49%" alt="The Factory Twin floor running a shift: CNC-01 machining batch B-0248, parts flowing to quality, the live evidence stream on the left"> <img src="docs/img/twin-alert.gif" width="49%" alt="10:53: CNC-01 flags an abnormal condition, shown with an amber ring around the machine"></p>
+
 **Open the app's home page. No sign-in needed.** It's a virtual machining unit in Indore that plays a full 08:00–16:00 shift in about two minutes:
 
 | | |

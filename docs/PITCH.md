@@ -20,6 +20,8 @@ Since CBAM's definitive period began in 2026, an EU importer of covered goods ei
 | Buyers get a PDF | Buyers get a **passport** they re-verify in their own browser, with provenance, completeness and verifier status, and claims **withheld** when evidence fails |
 
 ## The demo: final narration (3:00, rehearsed)
+**Launch-video version:** the edited two-voice keynote cut and its script are in [`demo/VOICEOVER.md`](demo/VOICEOVER.md). The table below is the plain, single-voice walkthrough.
+
 Rehearsed end to end by `docs/demo/record_demo.js`, which drives the app and checks every on-screen claim. Measured beat starts: 0:00 · 0:24 · 0:55 · 1:19 · 1:49 · 2:24, end 2:58.
 
 | Time | On screen | Say (exact) |

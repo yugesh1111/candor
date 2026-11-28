@@ -7,7 +7,7 @@
 | Live prototype | https://candor-build2036.onrender.com (home page = Factory Twin, no sign-in) |
 | Code repository | https://github.com/yugesh1111/candor |
 | Presentation | `docs/Candor_BUILD2036.pptx` (PDF: `docs/Candor_BUILD2036.pdf`) |
-| Demo video | *(your recording; script in `docs/PITCH.md`)* |
+| Demo video | *(upload the voiced launch cut; two-voice script and timecodes in `docs/demo/VOICEOVER.md`, plain walkthrough script in `docs/PITCH.md`)* |
 | Backup video | silent screen recording with captions, timed to the script (sent in chat) |
 
 ## Copy-paste text
