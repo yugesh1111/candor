@@ -66,10 +66,14 @@ async def _anchor_loop():
 
 @asynccontextmanager
 async def lifespan(_):
+    _seed_accounts()
     if os.environ.get("CANDOR_SEED", "1") == "1" and not ledger.devices():
         from .seed import seed
-        seed(ledger)
-    _seed_accounts()
+        if os.environ.get("CANDOR_SEED_ASYNC") == "1":
+            # On slow hosts (free tiers) open the port first, then build the demo history in the background.
+            asyncio.get_running_loop().run_in_executor(None, seed, ledger)
+        else:
+            seed(ledger)
     task = asyncio.create_task(_anchor_loop())
     yield
     task.cancel()
