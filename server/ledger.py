@@ -288,9 +288,10 @@ class Ledger:
 
     # -- anchoring
     def anchor(self) -> dict | None:
-        """Seal every not-yet-anchored record into a new Merkle root."""
+        """Seal every not-yet-anchored record into a new Merkle root. The public Factory Twin is a resettable sandbox:
+        its records (devices 'twin-*') are never sealed, so resetting it can't break another factory's anchor proofs."""
         with self.lock, self.db:
-            rows = self.db.execute("SELECT hash FROM records WHERE anchor_id IS NULL ORDER BY received, hash").fetchall()
+            rows = self.db.execute("SELECT hash FROM records WHERE anchor_id IS NULL AND device_id NOT LIKE 'twin-%' ORDER BY received, hash").fetchall()
             if not rows:
                 return None
             hashes = [r["hash"] for r in rows]
