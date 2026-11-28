@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Who Candor Helps</title>
+<link rel="stylesheet" href="/static/candor.css">
+<link rel="icon" href="/static/icon.svg">
+<style id="css7"></style>
+<style>
+  #map svg { width: 100%; height: auto; display: block; }
+  .hub { fill: var(--ink); } .hub-t { font: 400 30px "Instrument Serif", serif; fill: var(--bg); } .hub-s { font: 500 10.5px Geist; fill: color-mix(in srgb, var(--bg) 70%, transparent); letter-spacing: .1em; }
+  .spoke { stroke: var(--line); stroke-width: 1.5; }
+  .node circle { fill: var(--surface); stroke: var(--accent); stroke-width: 2; transition: transform .4s, opacity .4s; }
+  .node text { font: 600 13px Geist; fill: var(--ink); } .node .ic { font: 20px sans-serif; }
+  .node, .br { opacity: 0; transition: opacity .5s; } .node.in, .br.in { opacity: 1; }
+  .node.dim { opacity: .35; } .node.act circle { fill: var(--accent); } .node.act text.n { fill: var(--accent-ink); }
+  .br path { fill: none; stroke: var(--accent); stroke-width: 1.4; stroke-dasharray: 400; stroke-dashoffset: 400; transition: stroke-dashoffset .8s ease-out; }
+  .br.in path { stroke-dashoffset: 0; }
+  .br text { font: 500 12.5px Geist; fill: var(--ink-2); } .br circle { fill: var(--accent); }
+  .side { font-size: 15px; line-height: 1.55; }
+  .side h2 { font-family: "Instrument Serif", serif; font-weight: 400; font-size: 34px; margin: 0 0 6px; }
+  .side li { margin: 6px 0; }
+  .ctrl { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 14px; }
+  body.film header.top, body.film .hero7, body.film .side, body.film .ctrl { display: none !important; }
+  body.film .grid7 { display: block; } body.film .panel { border: 0; background: transparent; padding: 0; }
+</style>
+</head>
+<body>
+<div id="hdr"></div>
+<div class="wrapx">
+  <div class="hero7"><div><div class="kick">Who benefits</div><h1>One signed record, eight winners</h1>
+    <p class="muted" style="margin:6px 0 0;max-width:720px">Candor sits in the middle. Around it is everyone who gains when a factory's machines, energy and promises are on the record. Click a stakeholder to see how.</p></div></div>
+  <div class="grid7">
+    <div class="panel s8"><div id="map"></div><div class="ctrl"><button id="all">Show everything</button><button id="play" class="primary">▶ Play the story</button></div></div>
+    <div class="panel s4 side" id="side"></div>
+  </div>
+</div>
+<script type="module">
+import { $, esc, header, CSS } from "/static/js/ui.js";
+$("css7").textContent = CSS; $("hdr").innerHTML = header("/impact");
+const S = [
+  ["🏭", "Factory owner", ["sees which part fails next", "fix-now vs breakdown, in ₹", "cheaper parts, upgrades that pay back", "keeps export buyers with proof"]],
+  ["🧑‍🔧", "Operators & fitters", ["alerts in Hindi, on phone & wrist", "hands stay on the machine", "a signed skill passport", "fitter jobs with signed proof"]],
+  ["🇪🇺", "Buyer (EU importer)", ["live Supplier Room", "passport checked in-browser", "credibility & promises kept", "on-time chance for every order"]],
+  ["🏦", "Banks & insurers", ["green-loan score from signed data", "breakdown-insurance dossier", "lend on evidence, not paperwork"]],
+  ["✅", "Independent verifier", ["an evidence digest to sign", "every input & factor with provenance", "fewer days on site"]],
+  ["⚙️", "Parts makers & OEMs", ["demand forecast from real wear", "warranty claims with proof", "pooled cluster orders"]],
+  ["🏛️", "Cluster & government", ["anonymised carbon map", "grid demand response", "MSMEs ready for CBAM"]],
+  ["🌍", "Planet & consumers", ["less energy per part", "less scrap", "honest carbon numbers"]],
+];
+const W = 1000, H = 800, cx = 500, cy = 395, R1 = 205, R2 = 318;
+const ang = (i) => -Math.PI / 2 + i * 2 * Math.PI / S.length;
+function svg() {
+  let s = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Stakeholder map: Candor in the middle, eight beneficiaries around it">`;
+  S.forEach((_, i) => { const a = ang(i); s += `<line class="spoke" x1="${cx}" y1="${cy}" x2="${cx + R1 * Math.cos(a)}" y2="${cy + R1 * Math.sin(a)}"/>`; });
+  S.forEach(([ic, name, uses], i) => {
+    const a = ang(i), nx = cx + R1 * Math.cos(a), ny = cy + R1 * Math.sin(a), n = uses.length;
+    const ca = Math.cos(a), sa = Math.sin(a);
+    uses.forEach((u, k) => {
+      let bx, by, anchor;
+      if (ca > 0.35) { bx = nx + 74; by = ny + (k - (n - 1) / 2) * 21; anchor = "start"; }
+      else if (ca < -0.35) { bx = nx - 74; by = ny + (k - (n - 1) / 2) * 21; anchor = "end"; }
+      else if (sa < 0) { bx = nx + (k % 2 ? 70 : -70); by = ny - 70 - Math.floor(k / 2) * 22; anchor = k % 2 ? "start" : "end"; }
+      else { bx = nx + (k % 2 ? 70 : -70); by = ny + 76 + Math.floor(k / 2) * 22; anchor = k % 2 ? "start" : "end"; }
+      const sx = nx + 34 * Math.sign(bx - nx || 1) * (Math.abs(ca) > 0.35 ? 1 : 0.6), sy = ny + (Math.abs(ca) > 0.35 ? 0 : 30 * Math.sign(by - ny));
+      const qx = (sx + bx) / 2, qy = by;
+      s += `<g class="br" data-n="${i}"><path d="M${sx} ${sy} Q${qx} ${qy} ${bx} ${by}"/><circle cx="${bx}" cy="${by}" r="3.5"/>
+        <text x="${bx + (anchor === "start" ? 8 : -8)}" y="${by + 4}" text-anchor="${anchor}">${esc(u)}</text></g>`;
+    });
+    s += `<g class="node" data-n="${i}" style="cursor:pointer"><circle cx="${nx}" cy="${ny}" r="32"/><text class="ic" x="${nx}" y="${ny + 7}" text-anchor="middle">${ic}</text>
+      <text class="n" x="${nx}" y="${ny + (Math.sin(a) > 0.3 ? 52 : -42)}" text-anchor="middle">${esc(name)}</text></g>`;
+  });
+  s += `<circle class="hub" cx="${cx}" cy="${cy}" r="78"/><text class="hub-t" x="${cx}" y="${cy + 4}" text-anchor="middle">Candor.</text>
+    <text class="hub-s" x="${cx}" y="${cy + 26}" text-anchor="middle">SIGNED EVIDENCE</text></svg>`;
+  return s;
+}
+$("map").innerHTML = svg();
+const nodes = [...document.querySelectorAll(".node")], brs = [...document.querySelectorAll(".br")];
+function focus(i) {
+  nodes.forEach((n) => { n.classList.add("in"); n.classList.toggle("act", +n.dataset.n === i); n.classList.toggle("dim", i != null && +n.dataset.n !== i); });
+  brs.forEach((b) => b.classList.toggle("in", i == null || +b.dataset.n === i));
+  if (i != null) { const [ic, name, uses] = S[i]; $("side").innerHTML = `<div class="label">${i + 1} of ${S.length}</div><h2>${ic} ${esc(name)}</h2><ul>${uses.map((u) => `<li>${esc(u)}</li>`).join("")}</ul>`; }
+  else $("side").innerHTML = `<h2>Everyone gains from the same record</h2><p>The owner fixes the right part at the right time. The buyer trusts the batch. The bank lends on evidence. The verifier signs faster. The cluster plans together. And the planet gets honest carbon numbers.</p>`;
+}
+nodes.forEach((n) => (n.onclick = () => focus(+n.dataset.n)));
+$("all").onclick = () => focus(null);
+async function play() {
+  nodes.forEach((n) => n.classList.remove("in", "act", "dim")); brs.forEach((b) => b.classList.remove("in"));
+  for (const n of nodes) { await new Promise((r) => setTimeout(r, 260)); n.classList.add("in"); }
+  await new Promise((r) => setTimeout(r, 700));
+  for (let i = 0; i < S.length; i++) { focus(i); await new Promise((r) => setTimeout(r, +(new URLSearchParams(location.search).get("step") || 2600))); }
+  focus(null);
+}
+$("play").onclick = play;
+const P = new URLSearchParams(location.search);
+if (P.get("film") === "1") document.body.classList.add("film");
+if (P.get("play") === "1") play(); else focus(null);
+</script>
+</body>
+</html>

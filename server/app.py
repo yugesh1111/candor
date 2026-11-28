@@ -18,7 +18,7 @@ from fastapi.responses import FileResponse, JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
-from . import agents, analytics, auth as authmod, extras, twin, wave3, wave4, wave5, wave6, zk
+from . import agents, analytics, auth as authmod, extras, mini, trust, twin, wave3, wave4, wave5, wave6, zk
 from .ledger import Ledger, LedgerError
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -124,7 +124,7 @@ def _access(request: Request, device_id: str, *roles: str) -> dict:
 
 
 # ---------------------------------------------------------------- pages
-PAGES = {"/": "factory.html", "/factory": "factory.html", "/floor": "index.html", "/sensor": "sensor.html", "/watch": "watch.html", "/login": "login.html", "/bank": "bank.html", "/settings": "settings.html", "/tags": "tags.html", "/cluster": "cluster.html"}
+PAGES = {"/": "factory.html", "/factory": "factory.html", "/floor": "index.html", "/sensor": "sensor.html", "/watch": "watch.html", "/login": "login.html", "/bank": "bank.html", "/settings": "settings.html", "/tags": "tags.html", "/cluster": "cluster.html", "/doctor": "doctor.html", "/buyer": "buyer.html", "/room": "buyer.html", "/camera": "camera.html", "/impact": "impact.html"}
 for route, page in PAGES.items():
     app.add_api_route(route, (lambda p=page: FileResponse(WEB / p)), methods=["GET", "HEAD"], include_in_schema=False)
 
@@ -1067,6 +1067,107 @@ def twin_verify(batch: str, request: Request):
 
 
 # ---------------------------------------------------------------- accounts
+# ---------------------------------------------------------------- wave 7: Machine Doctor, Supplier Room, Candor Mini
+# Public on the demo: they read the Factory Twin's fictional supplier. In production the Supplier Room is a consented,
+# scoped disclosure link for one buyer, like the bank view.
+class WhatIf(BaseModel):
+    machine: str = "CNC-01"
+    component: str = "spindle_bearing"
+    in_days: float = 2.0
+
+
+class Ask(BaseModel):
+    q: str
+
+
+class CamReg(BaseModel):
+    device_id: str
+    pubkey: str
+    machine: str = "CNC-01"
+
+
+@app.get("/api/trust/room")
+def trust_room():
+    return trust.cached("room", trust.room, ledger)
+
+
+@app.get("/api/trust/doctor/{machine}")
+def trust_doctor(machine: str):
+    if machine not in trust.SUPPLIER["machines"]:
+        raise HTTPException(404, "unknown machine")
+    return trust.cached("doctor", trust.doctor, ledger, machine)
+
+
+@app.get("/api/trust/credibility")
+def trust_cred():
+    return trust.cached("cred", trust.credibility, ledger)
+
+
+@app.get("/api/trust/commitments")
+def trust_commitments():
+    return trust.cached("commit", trust.commitments, ledger)
+
+
+@app.get("/api/trust/finance")
+def trust_finance():
+    return trust.cached("finance", trust.finance, ledger)
+
+
+@app.get("/api/trust/orders")
+def trust_orders():
+    return trust.cached("orders", trust.orders, ledger)
+
+
+@app.get("/api/trust/compare")
+def trust_compare():
+    return trust.cached("compare", trust.compare, ledger)
+
+
+@app.get("/api/trust/options/{component}")
+def trust_options(component: str, urgent: bool = False):
+    if component not in trust.COMPONENTS:
+        raise HTTPException(404, "unknown component")
+    return trust.options(component, urgent)
+
+
+@app.post("/api/trust/whatif")
+def trust_whatif(w: WhatIf):
+    if w.machine not in trust.SUPPLIER["machines"] or w.component not in trust.COMPONENTS:
+        raise HTTPException(404, "unknown machine or component")
+    return trust.cached("whatif", trust.whatif, ledger, w.machine, w.component, max(0.0, min(60.0, w.in_days)))
+
+
+@app.get("/api/trust/camera")
+def trust_camera():
+    return trust.camera(ledger, limit=12)
+
+
+@app.post("/api/trust/camera/register")
+def trust_camera_register(r: CamReg):
+    """A phone camera joins the demo floor as a signed witness (keys stay on the phone)."""
+    if not r.device_id.startswith("twin-cam-") or len(r.device_id) > 40 or r.machine not in trust.SUPPLIER["machines"]:
+        raise HTTPException(400, "camera ids look like twin-cam-xxxx and watch CNC-01 or CNC-02")
+    existing = ledger.device(r.device_id)
+    if not existing:
+        ledger.register(r.device_id, r.pubkey, f"Camera witness on {r.machine}", "camera", {"factory": twin.FACTORY, "role": "camera", "machine": r.machine, "twin": True})
+    seq, h = ledger.head(r.device_id)
+    return {"ok": True, "head": {"seq": seq, "hash": h}}
+
+
+@app.post("/api/mini/ask")
+def mini_ask(a: Ask):
+    q = a.q.strip()[:300]
+    if not q:
+        raise HTTPException(400, "ask a question")
+    return mini.answer(ledger, q)
+
+
+@app.get("/api/mini/model")
+def mini_model():
+    m = mini.model()
+    return {k: v for k, v in m.items() if not k.startswith("_") and k not in ("W", "b")}
+
+
 @app.get("/api/config")
 def config():
     return {"google_client_id": authmod.GOOGLE_CLIENT_ID, "demo_login": authmod.DEMO}

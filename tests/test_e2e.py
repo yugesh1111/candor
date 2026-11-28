@@ -316,3 +316,28 @@ def test_wave6_sensing_trust(c):
     assert c.post("/api/devices/lathe-11/uptime-certificate", json={"threshold_pct": 99}).status_code == 422
     html = c.get(f"/api/certificates/{u['id']}/offline.html").text
     assert "snarkjs" in html and u["payload_sha256"] in html.replace("\\\\", "")
+
+
+def test_wave7_http(c):
+    """Supplier Room, Machine Doctor, Candor Mini and the camera witness, over real HTTP with real signatures."""
+    c.cookies.clear()
+    r = c.get("/api/trust/room")
+    assert r.status_code == 200 and r.json()["credibility"]["score"] > 0
+    assert c.get("/api/trust/doctor/CNC-01").json()["wear"]
+    assert c.get("/api/trust/doctor/CNC-09").status_code == 404
+    assert c.get("/api/trust/options/spindle_bearing").json()["recommended"]
+    assert c.post("/api/trust/whatif", json={"machine": "CNC-01", "component": "spindle_bearing", "in_days": 2}).json()["orders"]
+    assert c.post("/api/mini/ask", json={"q": " "}).status_code == 400
+    a = c.post("/api/mini/ask", json={"q": "Will NF-2612 be late?"}).json()
+    assert a["intent"] == "order_risk" and "NF-2612" in a["answer"]
+    assert c.get("/api/mini/model").json()["params"] > 10000
+    # a phone camera joins the demo floor and signs a frame
+    assert c.post("/api/trust/camera/register", json={"device_id": "cam-1", "pubkey": "x", "machine": "CNC-01"}).status_code == 400
+    s = Signer("twin-cam-test01")
+    assert c.post("/api/trust/camera/register", json={"device_id": s.device, "pubkey": s.pubkey, "machine": "CNC-01"}).status_code == 200
+    rec = s.sign({"type": "camera.witness", "machine": "CNC-01", "activity": 41, "cycles": 3, "frame_sha256": "ab" * 32, "thumb": None})
+    assert c.post("/api/records", json=rec).status_code == 200
+    cams = c.get("/api/trust/camera").json()
+    assert cams and cams[0]["activity"] == 41 and cams[0]["hash"] == rec["hash"] if "hash" in rec else cams[0]["activity"] == 41
+    for u in ("/buyer", "/doctor", "/camera", "/impact"):
+        assert c.get(u).status_code == 200

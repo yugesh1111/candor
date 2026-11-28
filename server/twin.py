@@ -240,7 +240,9 @@ def reset(ledger, auth) -> dict:
                                              "note": "Abnormal operating condition acknowledged; tool inspection scheduled after batch.",
                                              "score": m["score"]})
     ledger.anchor()
-    return {"events": len(events) + len(alerted) + 3, "batches": [b[0] for b in BATCHES]}
+    from . import trust                     # the supplier's signed 22-month operations history (synthetic, labelled)
+    hist = trust.seed_history(ledger)
+    return {"events": len(events) + len(alerted) + 3, "batches": [b[0] for b in BATCHES], "history_records": hist}
 
 
 # ---------------------------------------------------------------- reading the evidence

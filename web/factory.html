@@ -25,6 +25,16 @@
           --glass: #2b3138; --glass-lit: #f3c77a; --good: #3d9a6a; --scrap: #c2413a; --cable: #b0522a; --person: #3b3e43; }
   @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --st-t: #3a3d42; --st-l: #2c2f33; --st-r: #222427; --st-dk: #121314;
           --fl: #1a1b1e; --fl-line: #26282c; --glass: #0b0c0e; --person: #c4c2bd; } }
+  /* ---- embedded floor (Supplier Room "animated twin" view): just the floor, looping */
+  body.embed > *:not(.wrapx) { display: none !important; }
+  body.embed .wrapx { padding: 0; max-width: none; }
+  body.embed .wrapx > *:not(.quad) { display: none !important; }
+  body.embed .quad { display: block; margin: 0 !important; }
+  body.embed .quad > .panel:not(:first-child) { display: none !important; }
+  body.embed .quad > .panel:first-child { border: 0; background: transparent; padding: 0; position: relative; }
+  body.embed .quad > .panel:first-child .ptitle { display: none; }
+  body.embed #clock { position: absolute; right: 12px; bottom: 6px; font-size: 22px; z-index: 3; }
+
   #floor svg { width: 100%; height: auto; display: block; }
   #floor .t { fill: var(--st-t); } #floor .l { fill: var(--st-l); } #floor .r { fill: var(--st-r); }
   #floor .edge { stroke: var(--st-dk); stroke-width: .6; stroke-linejoin: round; }
@@ -89,7 +99,7 @@
 <header class="top"><div class="wrap" style="max-width:1320px">
   <a href="/factory" class="brand">Candor<i>.</i></a>
   <span class="crumb">Factory Twin · Indore Components <span class="muted">(fictional)</span></span>
-  <nav class="links"><a href="/factory" class="on">Factory Twin</a><a href="#batches">Batch passports</a><a href="#evaluation">Evaluation</a><a href="/login">Sign in</a></nav>
+  <nav class="links"><a href="/factory" class="on">Factory Twin</a><a href="/doctor">Machine Doctor</a><a href="/buyer">Supplier Room</a><a href="/impact">Who benefits</a><a href="#batches">Batch passports</a><a href="/login">Sign in</a></nav>
 </div></header>
 
 <div class="wrapx">
@@ -469,7 +479,10 @@ function tick() {
   render(false);
   if (clock >= T1()) stop();
 }
-function stop() { playing = false; clearInterval(timer); $("play").textContent = clock >= T1() ? "↺ Replay shift" : "▶ Play shift"; render(false); }
+function stop() { playing = false; clearInterval(timer); $("play").textContent = clock >= T1() ? "↺ Replay shift" : "▶ Play shift"; render(false);
+  if (EMBED && clock >= T1()) setTimeout(() => { clock = T0(); $("play").click(); }, 2500); }
+const EMBED = new URLSearchParams(location.search).get("embed") === "floor";
+if (EMBED) { document.body.classList.add("embed"); document.querySelector(".quad > .panel").appendChild($("clock")); }
 $("play").onclick = () => {
   if (playing) return stop();
   if (clock >= T1()) clock = T0();
@@ -522,7 +535,7 @@ function limits() {
 }
 
 addEventListener("resize", () => render(true));
-load();
+load().then(() => { if (EMBED) { speed = 10; $("speed").value = "10"; clock = T0(); $("play").click(); } });
 </script>
 </body>
 </html>

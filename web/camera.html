@@ -1,0 +1,157 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Candor Camera Witness</title>
+<link rel="stylesheet" href="/static/candor.css">
+<link rel="icon" href="/static/icon.svg">
+<style id="css7"></style>
+<style>
+  .stage { position: relative; border-radius: 12px; overflow: hidden; background: #0b0c0d; aspect-ratio: 16/9; }
+  .stage video, .stage canvas.view { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .stage canvas.heat { position: absolute; inset: 0; width: 100%; height: 100%; mix-blend-mode: screen; opacity: .85; pointer-events: none; }
+  .stage .badge { position: absolute; left: 12px; top: 12px; display: flex; gap: 6px; }
+  .stage .rec { position: absolute; right: 12px; top: 12px; font: 600 12px Geist; color: #fff; background: rgba(179,38,30,.9); padding: 3px 9px; border-radius: 4px; display: none; }
+  .stage.on .rec { display: block; animation: blink 1.4s infinite; } @keyframes blink { 50% { opacity: .55; } }
+  .stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-top: 12px; }
+  .stat { border: 1px solid var(--line); border-radius: 10px; padding: 12px; background: var(--raised); }
+  .stat .v { font: 600 24px "Geist Mono", monospace; letter-spacing: -.02em; }
+  .stat .l { font-size: 11px; color: var(--muted); letter-spacing: .06em; text-transform: uppercase; }
+  .log { font: 12px "Geist Mono", monospace; max-height: 260px; overflow: auto; }
+  .log div { padding: 5px 0; border-top: 1px solid var(--line-2); display: grid; grid-template-columns: 72px 54px 1fr; gap: 8px; }
+  .log img { width: 54px; border-radius: 3px; }
+  @media (max-width: 700px) { .stats { grid-template-columns: repeat(2, 1fr); } }
+</style>
+</head>
+<body>
+<div id="hdr"></div>
+<div class="wrapx">
+  <div class="hero7">
+    <div><div class="kick">Camera witness · real-life mode</div><h1>Point any phone at the machine</h1>
+      <p class="muted" style="margin:6px 0 0;max-width:720px">The phone watches the machine, measures how much it moves and counts its cycles. Every few seconds it signs a fingerprint of the frame (SHA-256) and a small thumbnail with a key that never leaves the phone. The buyer's Supplier Room shows these signed frames live.</p></div>
+  </div>
+  <div class="grid7">
+    <div class="panel s8">
+      <div class="stage" id="stage"><video id="video" playsinline muted></video><canvas class="view hidden" id="demo" width="640" height="360"></canvas><canvas class="heat" id="heat" width="160" height="90"></canvas>
+        <div class="badge"><span class="pill acc" id="srcPill">camera off</span><span class="pill" id="machPill">CNC-01</span></div><div class="rec">● SIGNING</div></div>
+      <div class="stats"><div class="stat"><div class="v" id="act">0%</div><div class="l">activity</div></div><div class="stat"><div class="v" id="cyc">0</div><div class="l">cycles counted</div></div>
+        <div class="stat"><div class="v" id="nsig">0</div><div class="l">frames signed</div></div><div class="stat"><div class="v" id="last" style="font-size:14px">–</div><div class="l">last record hash</div></div></div>
+    </div>
+    <div class="panel s4">
+      <h3>Set up</h3>
+      <label class="small muted">Machine this camera watches</label>
+      <select id="mach" style="width:100%;margin:4px 0 12px"><option>CNC-01</option><option>CNC-02</option></select>
+      <div class="row" style="gap:8px;flex-wrap:wrap"><button class="primary" id="start">Start camera</button><button id="demoBtn">Use demo feed</button><button class="ghost" id="stop">Stop</button></div>
+      <p class="note7" id="keyInfo">A fresh Ed25519 key is created on this device the first time you start.</p>
+      <p class="note7">Privacy: only a 128×72 thumbnail and the frame's hash leave the phone, never the video. Faces can be kept out of frame; the thumbnail is enough for a buyer to see the machine is running.</p>
+      <h3 style="margin-top:18px">Signed frames</h3><div class="log" id="log"><div style="grid-template-columns:1fr" class="muted">Nothing signed yet.</div></div>
+    </div>
+  </div>
+  <p class="note7">Demo floor: anyone can add a camera to the public Factory Twin; resetting the twin removes it. In a real factory the camera joins with the factory's invite code, like the phone sensor.</p>
+</div>
+<script type="module">
+import { $, post, esc, header, CSS, short } from "/static/js/ui.js";
+import { deviceKey, makeRecord, sha256hex } from "/static/js/crypto.js";
+$("css7").textContent = CSS; $("hdr").innerHTML = header("/camera");
+let deviceId = localStorage.getItem("candor.cam") || ("twin-cam-" + Math.random().toString(36).slice(2, 8));
+localStorage.setItem("candor.cam", deviceId);
+let key, seq = 0, prev = "0".repeat(64), src = null, running = false, timer = null, signer = null;
+let lastCyc = 0, prevFrame = null, acts = [], hist = [], cycles = 0, cyclesWin = 0, above = false, signed = 0;
+const small = document.createElement("canvas"); small.width = 160; small.height = 90; const sg = small.getContext("2d", { willReadFrequently: true });
+const full = document.createElement("canvas"); full.width = 640; full.height = 360; const fg = full.getContext("2d", { willReadFrequently: true });
+const thumb = document.createElement("canvas"); thumb.width = 128; thumb.height = 72; const tg = thumb.getContext("2d");
+const hg = $("heat").getContext("2d");
+$("mach").onchange = () => ($("machPill").textContent = $("mach").value);
+
+async function ensureKey() {
+  key = await deviceKey(deviceId);
+  const r = await post("/api/trust/camera/register", { device_id: deviceId, pubkey: key.pub, machine: $("mach").value });
+  seq = r.head.seq; prev = r.head.hash;
+  $("keyInfo").textContent = `Device ${deviceId} · Ed25519 key (${key.kind}) · public ${key.pub.slice(0, 16)}…`;
+}
+
+// demo feed: a lathe chuck turning and a tool feeding in, drawn on a canvas (used only when there is no camera)
+let demoT = 0, demoRaf = null, chuckA = 0;
+function drawDemo() {
+  const c = $("demo"), g = c.getContext("2d"); demoT += 1 / 30;
+  const ph = demoT % 4, cutting = ph < 2.4;                  // a 4-second cycle: cut 2.4 s, retract and load 1.6 s
+  if (cutting) chuckA += 0.35;
+  g.fillStyle = "#15171a"; g.fillRect(0, 0, 640, 360);
+  g.fillStyle = "#23262b"; g.fillRect(0, 250, 640, 110);
+  g.save(); g.translate(250, 180); g.rotate(chuckA);
+  g.fillStyle = "#4a4f57"; g.beginPath(); g.arc(0, 0, 80, 0, 7); g.fill();
+  g.fillStyle = "#2b2f34"; for (let i = 0; i < 3; i++) { g.rotate(2.094); g.fillRect(-12, -78, 24, 46); }
+  g.fillStyle = "#8d939b"; g.beginPath(); g.arc(0, 0, 14, 0, 7); g.fill(); g.restore();
+  const feed = cutting ? 300 + 60 * (1 - ph / 2.4) : 300 + 120 * Math.min(1, (ph - 2.4) / 0.4);
+  g.fillStyle = "#e0895a"; g.fillRect(feed, 168, 120, 24); g.fillStyle = "#d9d6ce"; g.fillRect(feed - 10, 174, 14, 12);
+  if (cutting) { g.fillStyle = "rgba(240,190,120,.9)"; for (let i = 0; i < 14; i++) g.fillRect(feed - 20 - Math.random() * 50, 150 + Math.random() * 60, 3, 3); }
+  g.fillStyle = "rgba(255,255,255,.55)"; g.font = "12px Geist, sans-serif"; g.fillText("DEMO FEED · no camera · " + new Date().toLocaleTimeString("en-GB"), 14, 346);
+  demoRaf = requestAnimationFrame(drawDemo);
+}
+
+function sampleFrame() {
+  const el = src === "demo" ? $("demo") : $("video");
+  if (src === "camera" && $("video").readyState < 2) return;
+  sg.drawImage(el, 0, 0, 160, 90);
+  const d = sg.getImageData(0, 0, 160, 90).data, n = 160 * 90, cur = new Float32Array(n);
+  for (let i = 0; i < n; i++) cur[i] = 0.299 * d[4 * i] + 0.587 * d[4 * i + 1] + 0.114 * d[4 * i + 2];
+  if (prevFrame) {
+    let s = 0; const heat = hg.createImageData(160, 90);
+    for (let i = 0; i < n; i++) { const df = Math.abs(cur[i] - prevFrame[i]); s += df; const v = Math.min(255, df * 6);
+      heat.data[4 * i] = v; heat.data[4 * i + 1] = v * 0.55; heat.data[4 * i + 2] = v * 0.3; heat.data[4 * i + 3] = v > 20 ? 200 : 0; }
+    hg.putImageData(heat, 0, 0);
+    const act = Math.min(100, Math.round(s / n * 4));
+    acts.push(act); $("act").textContent = act + "%";
+    hist.push(act); if (hist.length > 60) hist.shift();
+    const base = Math.min(...hist), peak = Math.max(...hist), up = base + Math.max(2, 0.5 * (peak - base)), down = base + Math.max(1, 0.2 * (peak - base));
+    if (!above && act > up && performance.now() - lastCyc > 2500) { above = true; lastCyc = performance.now(); cycles++; cyclesWin++; $("cyc").textContent = cycles; }   // a machining cycle starts
+    if (above && act < down) above = false;
+  }
+  prevFrame = cur;
+}
+
+async function signFrame() {
+  const el = src === "demo" ? $("demo") : $("video");
+  fg.drawImage(el, 0, 0, 640, 360); tg.drawImage(el, 0, 0, 128, 72);
+  const px = fg.getImageData(0, 0, 640, 360).data;
+  const frameHash = await sha256hex(px);
+  const avg = acts.length ? Math.round(acts.reduce((a, b) => a + b, 0) / acts.length) : 0;
+  const m = { type: "camera.witness", machine: $("mach").value, activity: avg, cycles: cyclesWin, frame_sha256: frameHash, res: "640x360",
+              thumb: thumb.toDataURL("image/jpeg", 0.6), source: src === "demo" ? "demo feed (no camera)" : "phone camera" };
+  acts = []; cyclesWin = 0;
+  const rec = await makeRecord(key, deviceId, seq + 1, prev, m);
+  const r = await fetch("/api/records", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(rec) });
+  if (!r.ok) { $("last").textContent = "rejected"; return; }
+  seq += 1; prev = rec.hash; signed++;
+  $("nsig").textContent = signed; $("last").textContent = short(rec.hash);
+  if (signed === 1) $("log").innerHTML = "";
+  $("log").insertAdjacentHTML("afterbegin", `<div><span>${new Date().toLocaleTimeString("en-GB")}</span><img src="${m.thumb}" alt=""><span>act ${avg}% · ${m.cycles} cyc · ${short(rec.hash)}</span></div>`);
+}
+
+async function begin(kind) {
+  stopAll(); await ensureKey(); src = kind;
+  if (kind === "camera") {
+    try {
+      const st = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment", width: 1280, height: 720 }, audio: false });
+      $("video").srcObject = st; await $("video").play(); $("video").classList.remove("hidden"); $("demo").classList.add("hidden");
+      $("srcPill").textContent = "phone camera";
+    } catch (e) { $("srcPill").textContent = "no camera: using demo feed"; return begin("demo"); }
+  } else {
+    $("video").classList.add("hidden"); $("demo").classList.remove("hidden"); $("srcPill").textContent = "demo feed (no camera)"; drawDemo();
+  }
+  running = true; $("stage").classList.add("on");
+  timer = setInterval(sampleFrame, 200); signer = setInterval(() => signFrame().catch((e) => ($("last").textContent = e.message)), 5000);
+  setTimeout(() => signFrame(), 1500);
+}
+function stopAll() {
+  clearInterval(timer); clearInterval(signer); cancelAnimationFrame(demoRaf); running = false; $("stage").classList.remove("on");
+  const st = $("video").srcObject; if (st) st.getTracks().forEach((t) => t.stop()); $("video").srcObject = null;
+}
+$("start").onclick = () => begin("camera");
+$("demoBtn").onclick = () => begin("demo");
+$("stop").onclick = () => { stopAll(); $("srcPill").textContent = "stopped"; };
+if (new URLSearchParams(location.search).get("demo") === "1") begin("demo");
+</script>
+</body>
+</html>

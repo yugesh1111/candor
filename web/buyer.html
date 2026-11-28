@@ -1,0 +1,182 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Candor Supplier Room</title>
+<link rel="stylesheet" href="/static/candor.css">
+<link rel="icon" href="/static/icon.svg">
+<style id="css7"></style>
+<style>
+  .hero-cred { display: flex; align-items: center; gap: 22px; }
+  .hero-cred .grade { font: 600 13px Geist; letter-spacing: .1em; text-transform: uppercase; }
+  .viewtabs { display: inline-flex; border: 1px solid var(--line); border-radius: 7px; overflow: hidden; }
+  .viewtabs button { border: 0; border-radius: 0; padding: 5px 12px; font-size: 12px; background: transparent; color: var(--muted); }
+  .viewtabs button.on { background: var(--ink); color: var(--bg); }
+  #liveFrame { width: 100%; height: 420px; border: 0; border-radius: 8px; background: var(--bg); display: block; }
+  .cams { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  .cam { border: 1px solid var(--line); border-radius: 8px; overflow: hidden; background: var(--raised); font-size: 11px; }
+  .cam img { width: 100%; display: block; aspect-ratio: 16/9; object-fit: cover; filter: grayscale(.2); background: #000; }
+  .cam .m { padding: 6px 8px; display: flex; justify-content: space-between; gap: 6px; }
+  .order { border-top: 1px solid var(--line-2); padding: 12px 0; } .order:first-of-type { border-top: 0; padding-top: 0; }
+  .order .hd { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; margin-bottom: 8px; }
+  .prob { font: 600 26px "Geist Mono", monospace; letter-spacing: -.03em; }
+  .credrow { display: grid; grid-template-columns: 170px 1fr 54px; gap: 10px; align-items: center; padding: 7px 0; border-top: 1px solid var(--line-2); font-size: 13px; }
+  .credrow:first-child { border-top: 0; }
+  .credrow .why { grid-column: 1 / -1; font-size: 11.5px; color: var(--muted); margin-top: -3px; }
+  .cm { display: grid; grid-template-columns: 22px 1fr; gap: 10px; padding: 9px 0; border-top: 1px solid var(--line-2); font-size: 13px; }
+  .cm:first-child { border-top: 0; }
+  .cm .ic { width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; font-size: 12px; font-weight: 700; }
+  .ic.kept { background: var(--ok-soft); color: var(--ok); } .ic.broken { background: var(--bad-soft); color: var(--bad); } .ic.pending, .ic.on { background: var(--warn-soft); color: var(--warn); }
+  .mgr { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 10px; }
+  .mgr .pill b { font-family: "Geist Mono", monospace; }
+  .alert { display: grid; grid-template-columns: 46px 1fr; gap: 8px; font-size: 12.5px; padding: 7px 0; border-top: 1px solid var(--line-2); }
+  .alert:first-child { border-top: 0; }
+  .cmp { display: grid; grid-template-columns: 190px 1fr 50px; gap: 10px; align-items: center; padding: 6px 0; font-size: 13px; }
+  .cmp.you b { color: var(--accent-ink); }
+  .stack { display: flex; height: 16px; border-radius: 4px; overflow: hidden; background: var(--line-2); }
+  .stack span { height: 100%; border-right: 1px solid var(--surface); }
+  .wi { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-bottom: 10px; } .wi select { width: auto; }
+  .flash { animation: flash 1.2s ease-out; } @keyframes flash { 0% { background: var(--bad-soft); } 100% { background: transparent; } }
+</style>
+</head>
+<body>
+<div id="hdr"></div>
+<div class="wrapx">
+  <div class="hero7">
+    <div>
+      <div class="kick">Supplier Room · live evidence for buyers</div>
+      <h1>Indore Components <span class="muted" style="font-size:18px;font-weight:400">(fictional)</span></h1>
+      <p class="muted" style="margin:6px 0 0;max-width:640px">What Rhein Fittings sees about its supplier: credibility, live production, orders, promises, money and batch passports. Every number comes from signed records. <span id="asof"></span></p>
+      <div class="row" style="gap:6px;margin-top:10px"><span class="pill acc">Shared with Rhein Fittings GmbH via a scoped link</span><span class="pill">demo: public</span><span class="pill" id="sync">live · syncing</span></div>
+    </div>
+    <div class="hero-cred"><div id="ring"></div><div><div class="label">Supplier credibility</div><div class="grade" id="grade"></div><p id="credLine" style="max-width:360px;margin:6px 0 0;font-size:13.5px"></p></div></div>
+  </div>
+
+  <div class="grid7">
+    <div class="panel s7"><div class="ptitle"><h3>Live view of the floor</h3>
+      <div class="viewtabs"><button id="vAnim" class="on">Animated twin</button><button id="vCam">Camera</button></div></div>
+      <div id="viewAnim"><iframe id="liveFrame" title="Animated factory twin" loading="lazy"></iframe>
+        <p class="note7">The animated twin replays this supplier's real signed shift. In a real plant, switch to <b>Camera</b>: a phone on each machine signs what it sees.</p></div>
+      <div id="viewCam" class="hidden"><div class="cams" id="cams"></div><p class="note7" id="camNote"></p></div>
+    </div>
+    <div class="panel s5"><div class="ptitle"><h3>Your open orders</h3><span class="small muted">on-time chance from capacity, slack and machine wear</span></div><div id="orders"></div></div>
+  </div>
+
+  <div class="grid7">
+    <div class="panel s5"><div class="ptitle"><h3>Why this score</h3><span class="small muted">7 parts, all from signed records</span></div><div id="credParts"></div></div>
+    <div class="panel s7"><div class="ptitle"><h3>Commitment ledger</h3><span class="small muted">promises from buyer meetings, checked against what happened</span></div>
+      <div class="mgr" id="mgrs"></div><div id="commits" style="max-height:420px;overflow:auto"></div></div>
+  </div>
+
+  <div class="grid7">
+    <div class="panel s4"><div class="ptitle"><h3>Financial health</h3><span class="small muted">operational proxy</span></div><div id="fin"></div></div>
+    <div class="panel s4"><div class="ptitle"><h3>Batch passports</h3><a class="small" href="/factory#batches">Factory Twin →</a></div><div id="batches"></div>
+      <div class="ptitle" style="margin-top:16px"><h3>Alerts today</h3></div><div id="alerts"></div></div>
+    <div class="panel s4"><div class="ptitle"><h3>Versus the cluster</h3><span class="small muted">anonymised peers</span></div><div id="cmp"></div></div>
+  </div>
+
+  <div class="grid7">
+    <div class="panel s6"><div class="ptitle"><h3>What if a machine breaks?</h3><span class="small muted">restart cost · order impact · credibility</span></div>
+      <div class="wi"><select id="wm"><option>CNC-01</option><option>CNC-02</option></select>
+        <select id="wc"><option value="spindle_bearing">Spindle bearing set</option><option value="spindle_motor">Spindle motor</option><option value="ball_screw">X-axis ball screw</option><option value="coolant_pump">Coolant pump</option></select>
+        <span class="small muted">in</span><input id="wd" type="number" value="2" min="0" max="30" style="width:70px"><span class="small muted">days</span><button id="wgo" class="primary">Simulate</button></div>
+      <div id="wout"></div></div>
+    <div class="panel s6"><div class="ptitle"><h3>Ask Candor Mini</h3><span class="small muted" id="miniInfo">our small on-device model</span></div><div id="mini"></div></div>
+  </div>
+  <p class="note7" id="foot"></p>
+</div>
+<script type="module">
+import { $, j, post, inr, lakh, esc, ring, meter, header, miniBox, gradeTone, short, CSS } from "/static/js/ui.js";
+$("css7").textContent = CSS; $("hdr").innerHTML = header("/buyer");
+$("liveFrame").src = "/factory?embed=floor";
+let last = null, lastScore = null;
+$("vAnim").onclick = () => { $("vAnim").classList.add("on"); $("vCam").classList.remove("on"); $("viewAnim").classList.remove("hidden"); $("viewCam").classList.add("hidden"); };
+$("vCam").onclick = () => { $("vCam").classList.add("on"); $("vAnim").classList.remove("on"); $("viewCam").classList.remove("hidden"); $("viewAnim").classList.add("hidden"); };
+const C7 = ["#b0522a", "#1d7a4f", "#3b6ea5", "#8a5cb5", "#a36500", "#5b8c8c", "#7a7e85"];
+
+function render(R) {
+  const c = R.credibility;
+  $("asof").textContent = `As of the replayed shift, ${R.as_of}.`;
+  $("ring").innerHTML = ring(c.score, { label: c.score, sub: "of 100", toneName: gradeTone(c.grade) || "acc" });
+  $("grade").innerHTML = `<span class="pill ${gradeTone(c.grade)}">Grade ${c.grade}</span>`;
+  $("credLine").textContent = c.summary;
+  if (lastScore != null && c.score < lastScore) { $("ring").classList.add("flash"); setTimeout(() => $("ring").classList.remove("flash"), 1300); }
+  lastScore = c.score;
+  $("credParts").innerHTML = c.parts.map((p) => `<div class="credrow"><span>${esc(p.item)}</span>${meter(p.points, p.max)}<span class="mono small" style="text-align:right">${p.points}/${p.max}</span>
+    <div class="why">${esc(p.why)}</div></div>`).join("");
+  // orders
+  $("orders").innerHTML = R.orders.map((o) => {
+    const q = o.qty, w = (x) => (100 * x / q).toFixed(1) + "%";
+    const un = o.made_claimed - o.made_verified, p = Math.round(100 * o.on_time_probability), t = p >= 80 ? "ok" : p >= 50 ? "warn" : "bad";
+    const r = o.risks[0];
+    return `<div class="order"><div class="hd"><div><b>${o.order}</b> <span class="muted small">${esc(o.buyer)}</span><div class="small muted">${o.qty.toLocaleString("en-IN")} flanges · due ${o.due} · ${o.working_days_left} working days</div></div>
+      <div style="text-align:right"><div class="prob" style="color:var(--${t})">${p}%</div><div class="small muted">on time</div></div></div>
+      <div class="seg"><span style="width:${w(o.delivered)};background:var(--ok)"></span><span style="width:${w(o.made_verified)};background:color-mix(in srgb,var(--ok) 45%,transparent)"></span>
+        <span style="width:${w(un)};background:repeating-linear-gradient(45deg,var(--bad) 0 4px,transparent 4px 8px)"></span></div>
+      <div class="legend"><span><i style="background:var(--ok)"></i>delivered ${o.delivered.toLocaleString("en-IN")}</span><span><i style="background:color-mix(in srgb,var(--ok) 45%,transparent)"></i>made & verified ${o.made_verified}</span>
+        ${un ? `<span style="color:var(--bad)"><i style="background:var(--bad)"></i>claimed, not verified ${un}</span>` : ""}<span>left ${o.remaining.toLocaleString("en-IN")}</span></div>
+      <div class="small" style="margin-top:6px">${r ? `Main risk: <b>${r.machine} ${esc(r.component.toLowerCase())}</b>, ${Math.round(100 * r.p_fail_before_due)}% chance it fails before the due date (${r.downtime_days} days down). Slack ${o.slack_days} days.` : `Slack ${o.slack_days} days.`}</div></div>`;
+  }).join("");
+  // commitments
+  $("mgrs").innerHTML = R.commitments.managers.map((m) => `<span class="pill ${m.reliability >= 60 ? "ok" : m.reliability >= 40 ? "warn" : "bad"}">${esc(m.manager)} · ${esc(m.role)} · <b>${m.reliability ?? "–"}%</b> kept</span>`).join("");
+  const ic = { kept: "✓", broken: "✕", pending: "…", "on track": "→" };
+  $("commits").innerHTML = R.commitments.commitments.map((x) => `<div class="cm"><div class="ic ${x.status === "on track" ? "on" : x.status}">${ic[x.status] || "·"}</div>
+    <div><div><b>${esc(x.text)}</b></div><div class="small muted">${esc(x.manager)} (${esc(x.role)}) · meeting ${x.meeting} with ${esc(x.buyer.replace(" (fictional)", ""))} · <span class="pill ${x.status === "kept" ? "ok" : x.status === "broken" ? "bad" : "warn"}">${x.status}</span></div>
+    ${x.detail ? `<div class="small" style="margin-top:2px">${esc(x.detail)}</div>` : ""}${x.evidence.length ? `<div class="cite">evidence ${x.evidence.map(short).join(" · ")}</div>` : ""}</div></div>`).join("");
+  // finance
+  const f = R.finance, st = f.stress_test, share = Math.min(100, st.share_of_monthly_contribution_pct);
+  $("fin").innerHTML = `<div class="row" style="gap:14px;align-items:center">${ring(f.score, { size: 96, stroke: 9, label: f.score, toneName: gradeTone(f.grade) })}
+      <div><div class="pill ${gradeTone(f.grade)}">Grade ${f.grade}</div><div class="small muted" style="margin-top:6px">${esc(f.note)}</div></div></div>
+    <div class="kv" style="margin-top:12px"><span class="k">Revenue, 12 months <span class="tag d">declared</span></span><b class="mono">${lakh(f.figures.revenue_12m_inr)}</b>
+      <span class="k">Contribution margin</span><b class="mono">${f.figures.margin_pct}%</b>
+      <span class="k">Machine utilisation <span class="tag m">measured</span></span><b class="mono">${f.figures.utilisation_pct}%</b>
+      <span class="k">Energy, 12 months <span class="tag m">metered</span></span><b class="mono">${lakh(f.figures.energy_inr)}</b>
+      <span class="k">Receivable days <span class="tag d">declared</span></span><b class="mono">${f.figures.receivable_days}</b>
+      <span class="k">Cash buffer <span class="tag d">declared</span></span><b class="mono">${f.figures.cash_buffer_months} months</b></div>
+    <div style="margin-top:14px"><div class="label">Stress test</div><div class="small" style="margin:4px 0 6px">${esc(st.scenario)}: <b>${lakh(st.cost_inr)}</b> = ${st.share_of_monthly_contribution_pct}% of a month's contribution</div>
+      ${meter(share, 100, share < 25 ? "ok" : share < 60 ? "warn" : "bad")}<div class="small" style="margin-top:4px">Verdict: <b>${st.verdict}</b></div></div>`;
+  // batches & alerts
+  const sc = (s) => s === "quarantined" ? "bad" : s.includes("verified") || s === "evidence checked" ? "ok" : "warn";
+  $("batches").innerHTML = R.batches.map((b) => `<div class="row between" style="padding:6px 0;border-top:1px solid var(--line-2)"><span><b>${b.batch}</b> <span class="small muted">${b.machine} · ${b.good}/${b.scrap}</span></span>
+    <span class="row" style="gap:6px"><span class="pill ${sc(b.status)}">${b.status}</span><a class="small" href="/batch/${b.batch}">passport →</a></span></div>`).join("");
+  $("alerts").innerHTML = R.alerts.length ? R.alerts.map((a) => `<div class="alert"><span class="mono small">${a.t}</span><span><span class="pill ${a.type === "maintenance.ack" ? "warn" : "bad"}">${a.type.replace(".", " ")}</span> ${esc(a.text)}</span></div>`).join("") : `<div class="small muted">None.</div>`;
+  // compare
+  const cp = R.compare, tot = cp.max.reduce((a, b) => a + b, 0);
+  $("cmp").innerHTML = cp.suppliers.slice().sort((a, b) => b.score - a.score).map((s) => `<div class="cmp ${s.you ? "you" : ""}"><span>${s.you ? `<b>${esc(s.supplier)}</b>` : esc(s.supplier)}</span>
+      <div class="stack">${s.parts.map((p, i) => `<span title="${esc(cp.items[i])}: ${p}" style="width:${(100 * p / tot).toFixed(1)}%;background:${C7[i]}"></span>`).join("")}</div><b class="mono">${s.score}</b></div>`).join("") +
+    `<div class="legend">${cp.items.map((it, i) => `<span><i style="background:${C7[i]}"></i>${esc(it)}</span>`).join("")}</div><p class="note7">${esc(cp.note)}</p>`;
+  // camera
+  $("cams").innerHTML = R.camera.length ? R.camera.slice(0, 6).map((c) => `<div class="cam">${c.thumb ? `<img src="${c.thumb}" alt="signed frame">` : `<div style="aspect-ratio:16/9;background:#111"></div>`}
+      <div class="m"><span>${esc(c.machine || "")} · ${new Date(c.ts * 1000).toLocaleTimeString("en-GB")}</span><span class="pill ok">signed</span></div>
+      <div class="m"><span>activity ${c.activity}% · ${c.cycles} cycles</span><span class="mono">${short(c.hash)}</span></div></div>`).join("")
+    : `<div class="small muted" style="grid-column:1/-1;padding:30px 10px;text-align:center">No camera is streaming on this demo floor yet.<br>Open <a href="/camera">/camera</a> on any phone, point it at a machine, and its signed frames appear here.</div>`;
+  $("camNote").textContent = "Each frame's SHA-256 and a small thumbnail are signed on the phone (Ed25519) and chained like every other record.";
+  $("foot").textContent = R.credibility.basis + ". Prices, peers and the 22-month history are synthetic or illustrative and labelled; machine signals and the plant meter are real public datasets, replayed.";
+  $("sync").textContent = "live · synced " + new Date().toLocaleTimeString("en-GB");
+}
+
+async function poll() {
+  try { const R = await j("/api/trust/room"); const s = JSON.stringify(R); if (s !== last) { last = s; render(R); } else $("sync").textContent = "live · synced " + new Date().toLocaleTimeString("en-GB"); }
+  catch (e) { $("sync").textContent = "offline, retrying"; }
+}
+poll(); setInterval(poll, 6000);
+
+$("wgo").onclick = async () => {
+  $("wout").innerHTML = `<div class="small muted">Simulating…</div>`;
+  const w = await post("/api/trust/whatif", { machine: $("wm").value, component: $("wc").value, in_days: +$("wd").value });
+  const r = w.restart.run_to_failure, n = w.restart.fix_now, mx = Math.max(r.total_inr, n.total_inr);
+  const bar = (x, k) => `<div class="hbar" style="height:12px"><span class="${k}" style="width:${(100 * x / mx).toFixed(1)}%"></span></div>`;
+  $("wout").innerHTML = `<div class="grid7" style="margin:0;gap:12px"><div class="s6"><div class="label">Run to failure</div><div class="big" style="color:var(--bad)">${lakh(r.total_inr)}</div>${bar(r.total_inr, "bad")}
+      <div class="small muted" style="margin-top:4px">${r.downtime_h} h down · parts ${inr(r.parts_inr)} · downtime ${lakh(r.downtime_inr)}${r.collateral_expected_inr ? ` · collateral ${inr(r.collateral_expected_inr)}` : ""}</div></div>
+    <div class="s6"><div class="label">Fix now (Sunday window)</div><div class="big" style="color:var(--ok)">${lakh(n.total_inr)}</div>${bar(n.total_inr, "ok")}
+      <div class="small muted" style="margin-top:4px">${n.downtime_h} h planned · ${esc(n.part)}</div></div></div>
+    <table class="t7" style="margin-top:12px"><tr><th>Order</th><th>On time now</th><th>If it breaks</th><th>Delay</th></tr>${w.orders.map((o) => `<tr><td><b>${o.order}</b></td><td class="mono">${Math.round(100 * o.before)}%</td>
+      <td class="mono" style="color:var(--${o.after < 0.5 ? "bad" : "ok"})">${Math.round(100 * o.after)}%</td><td class="mono">${o.delay_days} d</td></tr>`).join("")}</table>
+    <p style="margin:10px 0 0">Credibility <b class="mono">${w.credibility_now}</b> → <b class="mono" style="color:var(--bad)">${w.credibility_after}</b>. <b>${esc(w.advice)}</b></p>`;
+};
+miniBox($("mini"), ["Can I trust this supplier?", "Will NF-2612 be late?", "Did A. Khan keep his promises?", "company ki financial condition", "What if the bearing fails in 3 days?", "B-0250 verified hai kya"]);
+j("/api/mini/model").then((m) => { $("miniInfo").textContent = `${m.params.toLocaleString("en-IN")} parameters · ${Math.round(100 * m.heldout_template_accuracy)}% on unseen phrasings · EN/HI/Hinglish`; });
+</script>
+</body>
+</html>
